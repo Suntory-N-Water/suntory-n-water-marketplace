@@ -1,0 +1,18 @@
+{
+  "name": "gutai-chusho",
+  "version": "0.1.0",
+  "description": "細谷功『具体と抽象』の考え方で、議論の発言を目的から手段までの階層に並べ直し、混在した論点を分けて解くべき問題の仮説を出します",
+  "author": {
+    "name": "Suntory-N-Water"
+  },
+  "skills": ["./skills/gutai-chusho"],
+  "interface": {
+    "displayName": "Gutai Chusho",
+    "shortDescription": "議論の論点を具体と抽象の階層で分け、問題を定義し直します",
+    "longDescription": "議論の途中で論点が混ざったときに、発言を目的・問題・手段・事実の階層に並べ、具体と抽象のズレの型を特定し、解くべき問題の仮説を問いの形で示します。ユーザーが案を選んだら、問題定義を1文で確定します。",
+    "developerName": "Suntory-N-Water",
+    "category": "Productivity",
+    "capabilities": ["Read"],
+    "defaultPrompt": ["そもそも問題はこれで合ってる？具体と抽象で整理して"]
+  }
+}
