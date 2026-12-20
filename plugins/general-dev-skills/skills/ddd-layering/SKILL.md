@@ -1,6 +1,7 @@
 ---
 name: ddd-layering
 description: TypeScript の関数主体プロジェクトで、DDD の業務モデルと application/usecase・infrastructure・entry point の責務、依存方向、port/DI の要否を設計・レビューする。domain、usecase(s)、infrastructure、業務ルールを含む route・queue・cron・workflow、aggregate、repository、value object、entity、domain service、port、DI、レイヤー分離の話が出たら積極的に使う。既存コードのDDDレビュー、過剰抽象化の削減、必要な抽象化の追加、DTOやテスト境界の判断にも使う。DDDを理由にinterfaceやusecaseを機械的に増やさず、最小限のルールで再現可能な設計を選ぶ。業務判断のない単純な型修正・設定変更・CRUD/readや、一般的なDI解説だけには使わない。
+disable-model-invocation: true
 ---
 
 # 選択的な Functional DDD 層設計
