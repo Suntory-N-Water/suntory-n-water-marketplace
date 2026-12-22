@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """内容の JSON から、デジタル庁デザインシステムの単一 HTML を組み立てる。
 
-使い方: python3 build_html.py SPEC.json OUTPUT.html [--source 原文.md] [--open]
+使い方: python3 build_html.py SPEC.json OUTPUT.html [--source 原文.md] [--open] [--force-open]
 
 入力の形式が多少ずれていても止めない。補正した内容は標準エラー出力に警告として出し、HTML は必ず出力する。
 止まるのは JSON として読めない場合と、ファイルが読み書きできない場合だけ。
@@ -9,14 +9,28 @@
 import argparse
 import html
 import json
+import os
 import platform
 import re
 import subprocess
 import sys
+import urllib.parse
 from pathlib import Path
+
+from comments_shared import (
+    OUTPUT_ROOT,
+    api_request,
+    comments_path_for_html,
+    doc_param_for_html,
+    ensure_server,
+    read_comments_file,
+    write_comments_file,
+)
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 CSS_PATH = SKILL_DIR / "assets" / "dads.css"
+COMMENTS_CSS_PATH = SKILL_DIR / "assets" / "comments.css"
+COMMENTS_JS_PATH = SKILL_DIR / "assets" / "comments.js"
 
 # 色だけで意味を伝えないため、アイコンの形も種別ごとに変える
 ICONS = {
@@ -478,11 +492,15 @@ def build(spec, base):
         parts.append(f'<footer class="site-footer"><div class="container">出典: <a href="{url}">{url}</a></div></footer>')
 
     css = CSS_PATH.read_text(encoding="utf-8")
+    comments_css = COMMENTS_CSS_PATH.read_text(encoding="utf-8") if COMMENTS_CSS_PATH.exists() else ""
+    comments_js = COMMENTS_JS_PATH.read_text(encoding="utf-8") if COMMENTS_JS_PATH.exists() else ""
     lang = re.sub(r"[^A-Za-z-]", "", str(spec.get("lang", "ja"))) or "ja"
+    script_tag = f"\n<script>\n{comments_js}</script>" if comments_js else ""
     return (
         f'<!DOCTYPE html>\n<html lang="{lang}">\n<head>\n<meta charset="UTF-8">\n'
         f'<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
-        f"<title>{esc(title)}</title>\n<style>\n{css}</style>\n</head>\n<body>\n{chr(10).join(parts)}\n</body>\n</html>\n"
+        f"<title>{esc(title)}</title>\n<style>\n{css}\n{comments_css}</style>\n</head>\n<body>\n"
+        f"{chr(10).join(parts)}{script_tag}\n</body>\n</html>\n"
     )
 
 
@@ -536,23 +554,26 @@ def check_against_source(spec, source_text):
             warn(f"原文にない識別子: `{ident}`。原文からの転記ミスか、補足として足した語かを確認してください")
 
 
-def open_in_viewer(path):
+def open_in_viewer(target):
     system = platform.system()
     if system == "Darwin":
-        command = ["open", str(path)]
+        command = ["open", str(target)]
     elif system == "Windows":
-        command = ["explorer.exe", str(path)]
+        command = ["explorer.exe", str(target)]
     else:
         try:
             is_wsl = "microsoft" in Path("/proc/version").read_text().lower()
         except OSError:
             is_wsl = False
         if is_wsl:
-            # explorer.exe は Windows 側のパスしか開けないため、wslpath で変換する
-            windows_path = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True).stdout.strip()
-            command = ["explorer.exe", windows_path]
+            if str(target).startswith(("http://", "https://")):
+                command = ["explorer.exe", str(target)]
+            else:
+                # explorer.exe は Windows 側のパスしか開けないため、wslpath で変換する
+                windows_path = subprocess.run(["wslpath", "-w", str(target)], capture_output=True, text=True).stdout.strip()
+                command = ["explorer.exe", windows_path]
         else:
-            command = ["xdg-open", str(path)]
+            command = ["xdg-open", str(target)]
     try:
         # explorer.exe は開けたときも終了コード 1 を返すため、終了コードは見ない
         subprocess.run(command, check=False)
@@ -560,14 +581,57 @@ def open_in_viewer(path):
         warn(f"HTML を自動で開けませんでした({command[0]}: {e})。出力されたパスを手で開いてください")
 
 
+def sync_server_meta(out_path: Path, spec_path: Path, source_path: str | None, title: str) -> str | None:
+    """出力先が OUTPUT_ROOT 配下ならローカルサーバーを起動し、メタデータを保存して閲覧 URL を返す。"""
+    doc_param = doc_param_for_html(out_path, OUTPUT_ROOT)
+    if doc_param is None:
+        return None
+    port = ensure_server(OUTPUT_ROOT)
+    meta = {
+        "cwd": os.getcwd(),
+        "specPath": str(spec_path),
+        "title": title,
+    }
+    if source_path:
+        meta["sourcePath"] = str(Path(source_path).resolve())
+
+    saved = False
+    if port is not None:
+        encoded_doc = urllib.parse.quote(doc_param, safe="/")
+        status, _ = api_request(port, "PUT", f"/api/meta?doc={urllib.parse.quote(doc_param, safe='')}", meta)
+        saved = status == 200
+        if saved:
+            return f"http://127.0.0.1:{port}/{encoded_doc}"
+    if not saved:
+        # サーバーが起動できないときのみ直接メタデータを書く
+        try:
+            cpath = comments_path_for_html(out_path)
+            current = read_comments_file(cpath)
+            current.update(meta)
+            write_comments_file(cpath, current)
+        except Exception:
+            pass
+    return f"http://127.0.0.1:{port}/{urllib.parse.quote(doc_param, safe='/')}" if port is not None else None
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description="内容の JSON からデジタル庁デザインシステムの HTML を組み立てる")
     parser.add_argument("spec")
     parser.add_argument("output")
     parser.add_argument("--source", help="原文の Markdown。数値と識別子を照合し、title と出典 URL を frontmatter から補う")
-    parser.add_argument("--open", action="store_true", help="出力した HTML を OS の既定のアプリで開く(macOS は open、WSL は explorer.exe)")
+    parser.add_argument(
+        "--open",
+        action="store_true",
+        help="初回作成時のみ出力した HTML をブラウザで開く（既存ファイルの更新時は開かず、自動リロードに任せる）",
+    )
+    parser.add_argument(
+        "--force-open",
+        action="store_true",
+        help="既存ファイルの更新時でも強制的にブラウザで開く",
+    )
     args = parser.parse_args(argv[1:])
     spec_path, out_path = Path(args.spec).resolve(), Path(args.output)
+    already_exists = out_path.exists()
     try:
         spec = json.loads(spec_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
@@ -587,11 +651,17 @@ def main(argv):
     except OSError as e:
         print(f"error: {out_path} に書き込めません: {e}", file=sys.stderr)
         return 1
-    if args.open:
-        open_in_viewer(out_path.resolve())
+
+    resolved_out = out_path.resolve()
+    title = str(spec.get("title") or "無題") if isinstance(spec, dict) else "無題"
+    view_url = sync_server_meta(resolved_out, spec_path, args.source, title)
+
+    should_open = args.force_open or (args.open and not already_exists)
+    if should_open:
+        open_in_viewer(view_url or resolved_out)
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
-    print(out_path.resolve())
+    print(view_url or resolved_out)
     return 0
 
 

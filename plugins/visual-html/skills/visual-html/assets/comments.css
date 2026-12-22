@@ -1,0 +1,414 @@
+/* visual-html コメント UI・自動リロード通知 (DADS トークン・アクセシビリティ準拠) */
+
+/* ヘッダー右側のメタ情報＋コメントトグルの並び */
+.vh-header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* ヘッダーがない資料向けの上部ツールバー */
+.vh-toolbar {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 16px 24px 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.vh-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-neutral-solid-gray-420);
+  border-radius: var(--border-radius-8);
+  background: var(--color-neutral-white);
+  color: var(--color-neutral-solid-gray-900);
+  font-family: var(--font-family-sans);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vh-toggle-btn:hover {
+  border-color: var(--color-primitive-blue-900);
+  color: var(--color-primitive-blue-900);
+  background: var(--color-primitive-blue-50);
+}
+.vh-toggle-btn[aria-expanded="true"] {
+  background: var(--color-neutral-solid-gray-50);
+  border-color: var(--color-primitive-blue-900);
+}
+.vh-toggle-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--color-primitive-blue-900);
+  color: var(--color-neutral-white);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.vh-toggle-badge[data-count="0"] {
+  background: var(--color-neutral-solid-gray-200);
+  color: var(--color-neutral-solid-gray-900);
+}
+
+/* 本文とコメントパネルが重ならない 2 カラムレイアウト */
+.vh-layout {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+}
+body[data-vh-comments="open"] .vh-layout {
+  width: min(1440px, 100%);
+}
+body[data-vh-comments="open"] .site-header__inner,
+body[data-vh-comments="open"] .vh-toolbar {
+  width: min(1440px, 100%);
+}
+.vh-layout > main.container {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  max-width: 1032px;
+  margin: 0;
+  padding: 0;
+}
+body[data-vh-comments="closed"] .vh-layout > main.container {
+  margin: 0 auto;
+}
+
+.vh-panel {
+  flex: 0 0 340px;
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  margin-top: 40px;
+  border: 1px solid var(--color-neutral-solid-gray-420);
+  border-radius: var(--border-radius-8);
+  background: var(--color-neutral-white);
+  overflow: hidden;
+}
+body[data-vh-comments="closed"] .vh-panel {
+  display: none;
+}
+
+/* 1199px 以下は本文の下へ縦積みにして重なりを防ぐ */
+@media (max-width: 1199px) {
+  .vh-layout {
+    flex-direction: column;
+    gap: 24px;
+  }
+  .vh-layout > main.container {
+    width: 100%;
+    max-width: none;
+  }
+  .vh-panel {
+    flex: none;
+    width: 100%;
+    position: static;
+    max-height: none;
+    margin-top: 0;
+    margin-bottom: 40px;
+  }
+}
+
+.vh-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-neutral-solid-gray-200);
+  background: var(--color-neutral-solid-gray-50);
+}
+.vh-panel__title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-neutral-solid-gray-900);
+}
+.vh-panel__close {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-neutral-solid-gray-420);
+  border-radius: var(--border-radius-4);
+  background: var(--color-neutral-white);
+  color: var(--color-neutral-solid-gray-900);
+  font-family: var(--font-family-sans);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.vh-panel__close:hover {
+  border-color: var(--color-primitive-blue-900);
+  color: var(--color-primitive-blue-900);
+}
+.vh-panel__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+.vh-panel__empty {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--color-neutral-solid-gray-700);
+}
+.vh-panel__footer {
+  padding: 10px 16px;
+  border-top: 1px solid var(--color-neutral-solid-gray-200);
+  background: var(--color-neutral-solid-gray-50);
+  font-size: 0.875rem;
+  color: var(--color-neutral-solid-gray-800);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vh-panel__footer label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.vh-comment-item {
+  border: 1px solid var(--color-neutral-solid-gray-420);
+  border-radius: var(--border-radius-8);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: var(--color-neutral-white);
+}
+.vh-comment-item:last-child {
+  margin-bottom: 0;
+}
+.vh-comment-item--active {
+  border-color: var(--color-primitive-blue-900);
+  box-shadow: 0 0 0 2px var(--color-primitive-blue-100);
+}
+.vh-comment-item--resolved {
+  opacity: 0.7;
+  background: var(--color-neutral-solid-gray-50);
+}
+.vh-comment-section {
+  margin: 0 0 6px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--color-neutral-solid-gray-700);
+}
+.vh-comment-quote {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--color-neutral-solid-gray-420);
+  background: var(--color-neutral-solid-gray-50);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-neutral-solid-gray-800);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.vh-comment-quote:hover {
+  border-left-color: var(--color-primitive-blue-900);
+}
+.vh-comment-text {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--color-neutral-solid-gray-900);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.vh-comment-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.vh-btn {
+  min-width: 68px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-neutral-solid-gray-420);
+  border-radius: var(--border-radius-4);
+  background: var(--color-neutral-white);
+  color: var(--color-neutral-solid-gray-900);
+  font-family: var(--font-family-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vh-btn:hover {
+  border-color: var(--color-primitive-blue-900);
+  color: var(--color-primitive-blue-900);
+  background: var(--color-primitive-blue-50);
+}
+.vh-btn--primary {
+  border-color: var(--color-primitive-blue-900);
+  background: var(--color-primitive-blue-900);
+  color: var(--color-neutral-white);
+  font-weight: 700;
+}
+.vh-btn--primary:hover {
+  border-color: var(--color-primitive-blue-1000);
+  background: var(--color-primitive-blue-1000);
+  color: var(--color-neutral-white);
+}
+.vh-btn--danger {
+  color: var(--color-primitive-red-900);
+  border-color: var(--color-primitive-red-900);
+}
+.vh-btn--danger:hover {
+  background: var(--color-primitive-red-50);
+  color: var(--color-primitive-red-900);
+  border-color: var(--color-primitive-red-900);
+}
+
+/* テキスト選択時のコメントボタン（選択範囲の下に出して見出しと重ならないようにする） */
+.vh-sel-btn {
+  position: absolute;
+  z-index: 920;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-primitive-blue-900);
+  border-radius: var(--border-radius-8);
+  background: var(--color-primitive-blue-900);
+  color: var(--color-neutral-white);
+  font-family: var(--font-family-sans);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+.vh-sel-btn:hover {
+  background: var(--color-primitive-blue-1000);
+}
+.vh-sel-btn[hidden] {
+  display: none;
+}
+
+/* コメント入力ポップオーバー */
+.vh-popover {
+  position: absolute;
+  z-index: 940;
+  width: min(420px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--color-neutral-solid-gray-420);
+  border-radius: var(--border-radius-8);
+  background: var(--color-neutral-white);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.vh-popover[hidden] {
+  display: none;
+}
+.vh-popover__quote {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--color-primitive-blue-900);
+  background: var(--color-neutral-solid-gray-50);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-neutral-solid-gray-800);
+  max-height: 4.8em;
+  overflow: hidden;
+}
+.vh-textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-neutral-solid-gray-420);
+  border-radius: var(--border-radius-4);
+  font-family: var(--font-family-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-neutral-solid-gray-900);
+  background: var(--color-neutral-white);
+  resize: vertical;
+  margin-bottom: 12px;
+}
+.vh-textarea:focus,
+.vh-textarea:focus-visible,
+.vh-toggle-btn:focus-visible,
+.vh-panel__close:focus-visible,
+.vh-btn:focus-visible,
+.vh-sel-btn:focus-visible {
+  outline: none;
+  border-color: var(--color-primitive-blue-900);
+  box-shadow: 0 0 0 2px var(--color-primitive-blue-100);
+}
+.vh-popover__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.vh-popover__buttons {
+  display: flex;
+  gap: 8px;
+}
+.vh-popover__buttons .vh-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 0.9375rem;
+}
+
+/* 本文ハイライト */
+mark.vh-highlight {
+  background: rgba(255, 212, 61, 0.45);
+  color: inherit;
+  padding: 1px 2px;
+  border-radius: 2px;
+  border-bottom: 2px solid var(--color-primitive-orange-800);
+  cursor: pointer;
+}
+mark.vh-highlight--resolved {
+  background: var(--color-neutral-solid-gray-50);
+  border-bottom: 1px dashed var(--color-neutral-solid-gray-420);
+}
+mark.vh-highlight--active {
+  background: rgba(255, 193, 7, 0.72);
+}
+
+/* 入力中にバックグラウンド更新があったときの通知バナー */
+.vh-reload-banner {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 960;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-primitive-blue-900);
+  border-radius: var(--border-radius-8);
+  background: var(--color-primitive-blue-50);
+  color: var(--color-neutral-solid-gray-900);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+}
+.vh-reload-banner[hidden] {
+  display: none;
+}
+
+@media print {
+  .vh-toggle-btn,
+  .vh-toolbar,
+  .vh-panel,
+  .vh-sel-btn,
+  .vh-popover,
+  .vh-reload-banner {
+    display: none;
+  }
+}

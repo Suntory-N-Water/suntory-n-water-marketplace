@@ -4,14 +4,15 @@
     {
       "id": 1,
       "prompt": "evals/fixtures/payment-api.md を図解して。",
-      "expected_output": "Markdown を読み、構成図や比較表を含む単一 HTML を出力ディレクトリに保存し、パスを返す。",
+      "expected_output": "Markdown を読み、構成図や比較表を含む単一 HTML を出力ディレクトリに保存して開き、パスを含めず簡潔に完了を伝える。",
       "files": ["evals/fixtures/payment-api.md"],
       "assertions": [
         "build_html.py に --source で原文を渡している",
         "build_html.py に --open を付けている",
         "HTML が出力ディレクトリに 1 ファイルだけ保存される（日付やハッシュ付きの複製がない）",
         "wrangler、R2、Cloudflare、publish.sh に触れていない",
-        "返答に HTML ファイルのパスが含まれ、URL は含まれない",
+        "返答に HTML ファイルのパスや URL を含めず、簡潔に作成完了を伝えている",
+        "比喩や例え話を使っていない",
         "カード、表、flow、bars のいずれかが含まれる",
         "原文にない数値や識別子の warning: が出たときは、原文と見比べて対応している",
         "外部 CDN を読み込まない",
