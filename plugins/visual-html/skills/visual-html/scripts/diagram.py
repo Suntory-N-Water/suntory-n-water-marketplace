@@ -1,10 +1,10 @@
-"""diagram ブロックの配置計算。ノードと矢印の一覧から、座標を持つ HTML と SVG を組み立てる。
+"""diagram ブロックのレイアウトを計算し、HTML と SVG を生成する。
 
-ノードを SVG の <text> ではなく HTML で出すのは、次の 2 つのため。
-- 文字の折り返しをブラウザに任せ、文字幅の見積もりがずれても箱からはみ出さないようにする
-- コメント機能が選択範囲を <mark> で囲んでも表示が崩れない(SVG の <text> 内の <mark> は描画されない)
+次の理由から、ノードは SVG の <text> ではなく HTML で出力する。
+- テキストの折り返しをブラウザに任せられる
+- SVG の <text> 内の <mark> は描画されず、コメントを付けたテキストが消える
 
-座標は「流れの方向(main)」と「それに直交する方向(cross)」で計算し、最後に x と y へ変換する。
+座標は主軸(main: エッジの向き)と交差軸(cross)で計算し、最後に x と y へ変換する。
 """
 
 import html
@@ -27,7 +27,7 @@ def esc(value):
 
 
 def char_width(c):
-    # Hiragino Sans の太字を Chrome で測った平均の幅(文字サイズに対する比)。和文フォントの中では欧文が広めなので、他のフォントでも収まる
+    # 文字サイズに対する文字幅の比率。Chrome で Hiragino Sans Bold を計測した平均値をもとにしている
     if unicodedata.east_asian_width(c) in "WFA":
         return 1.025
     if c in "mwMW@%":
@@ -48,7 +48,7 @@ def line_count(value, size, width):
     natural = text_width(value, size)
     if natural <= width:
         return 1
-    # 語の途中を避けて折り返すと行末が空くため、1 行に入る量を少なめに見積もる
+    # 単語単位の折り返しで行末に余白ができるため、1 行の幅を 88% として計算する
     return int(-(-natural // (width * 0.88)))
 
 
@@ -145,13 +145,13 @@ def parse(block, where, warn):
             continue
         source, target = str(e.get("from", "")), str(e.get("to", ""))
         if not source or not target or source == target:
-            warn(f"{where}: diagram の矢印の始点と終点が不正なため省略します: {raw}")
+            warn(f"{where}: diagram のエッジの始点または終点が不正なため省略します: {raw}")
             continue
         for key in (source, target):
             if key not in nodes:
                 if has_explicit_id:
                     warn(
-                        f"{where}: diagram の edges にある '{key}' が nodes の id にありません。新しい箱として表示します"
+                        f"{where}: diagram の edges にある '{key}' が nodes にありません。新しいノードとして追加します"
                     )
                 nodes[key] = Node(key, key)
         kind = e.get("kind", "")
@@ -166,7 +166,7 @@ def parse(block, where, warn):
                 kind if kind in KINDS else "",
             )
         )
-    # 箱の並び順は、矢印に出てくる順を優先する。edges だけに書かれた箱も、書いた順に並ぶようにするため
+    # edges にだけ書かれたノードも記述順に並ぶよう、edges での出現順を優先する
     mentioned = list(dict.fromkeys(key for e in edges for key in (e.source, e.target)))
     nodes = {
         key: nodes[key] for key in mentioned + [k for k in nodes if k not in mentioned]
@@ -189,7 +189,7 @@ def assign_layers(nodes, edges):
     out = {k: [] for k in nodes}
     for e in edges:
         out[e.source].append(e)
-    # 循環があると層を決められないため、戻る矢印を見つけて向きを逆にして扱う
+    # 循環があるとレイヤーが決まらないため、バックエッジを検出して逆向きに扱う
     state = {}
 
     def visit(key):
@@ -214,7 +214,7 @@ def assign_layers(nodes, edges):
                 changed = True
         if not changed:
             break
-    # 入力側のない箱は、接続先のすぐ手前に寄せて矢印を短くする
+    # 入力エッジのないノードは、接続先の 1 つ前のレイヤーに置いてエッジを短くする
     for key, n in nodes.items():
         following = [nodes[b].layer for a, b in links if a == key]
         if following and not any(b == key for _, b in links):
@@ -270,7 +270,7 @@ def order_layers(layers, edges, lanes):
     written = {n.key: i for layer in layers for i, n in enumerate(layer)}
 
     def cost(candidate):
-        # 交差の少なさを優先し、同じなら書かれた順からの入れ替わりが少ない並びを選ぶ
+        # エッジの交差数が同じ場合は、記述順に近い並びを選ぶ
         swaps = sum(
             1
             for lay in candidate
@@ -321,7 +321,7 @@ def order_layers(layers, edges, lanes):
 
 
 def place(desired, sizes, gap, low=None, high=None):
-    """並び順と最小間隔を守りながら、希望位置からのずれの 2 乗和が最小になる中心座標を返す。"""
+    """並び順と最小間隔を維持し、desired との二乗誤差が最小になる中心座標を返す。"""
     offsets = [0.0]
     for i in range(1, len(sizes)):
         offsets.append(offsets[-1] + (sizes[i - 1] + sizes[i]) / 2 + gap)
@@ -381,7 +381,7 @@ def assign_cross(layers, edges, lanes, gap, lane_title):
                 ):
                     n.cross = c
     for sweep in range(24):
-        # 最後を入力側の基準で終えると、一直線の流れがまっすぐ並ぶ
+        # 最後の反復は入力側のノードに揃える。分岐のないノードが直線上に並ぶ
         near = before if sweep % 2 else after
         for members, low, high in groups if sweep % 2 else reversed(groups):
             desired = []
@@ -398,7 +398,7 @@ def assign_cross(layers, edges, lanes, gap, lane_title):
 
 
 def port_groups(edges):
-    """箱の同じ辺から出入りする矢印を、1 本にまとめてよいものごとに分ける。"""
+    """ノードの同じ辺に接続するエッジを、接続位置(ポート)を共有するグループに分ける。"""
     outgoing, incoming = {}, {}
     for e in edges:
         outgoing.setdefault(e.chain[0].key, []).append(e)
@@ -457,7 +457,7 @@ def port_offsets(ports, nodes):
 
 
 def straighten(edges, ports, offsets):
-    """数 px だけ段差のある線は、出入りする位置を少しずらしてまっすぐにする。"""
+    """段差が 12px 以下のエッジは、ポートの位置を調整して直線にする。"""
     for e in edges:
         for side, own, other in (
             ("out", e.chain[0], e.chain[1]),
@@ -480,7 +480,7 @@ def straighten(edges, ports, offsets):
 
 
 def assign_tracks(segs):
-    """層の間で折れ曲がる線に、互いに重ならない縦線の位置(track)を割り当てる。"""
+    """レイヤー間で折れ曲がるエッジに、互いに重ならないトラックを割り当てる。"""
     sources, targets = {}, {}
     for s in segs:
         sources.setdefault(s["from_port"], []).append(s)
@@ -502,7 +502,7 @@ def assign_tracks(segs):
         for b in bent
     ]
     count = len(bent)
-    # 線 i の始点側と線 j の終点側が同じ高さなら、i を手前で曲げないと横線どうしが重なる
+    # i の始点と j の終点の cross 座標が近い場合、i のトラックを j より前にしないとエッジが重なる
     must_precede = {
         j: {
             i
@@ -569,7 +569,7 @@ def compute(nodes, edges, lanes, layers, down, cap):
     )
     offsets, below = port_offsets(ports, nodes)
     straighten(edges, ports, offsets)
-    # 右向きの図はラベルを線の上、下向きの図は線の右に置く。2 本並ぶときだけ片方を反対側に置いて重なりを避ける
+    # ラベルは right ではエッジの上、down ではエッジの右に置く。ポートが 2 つ並ぶ場合は、重ならないよう片方を反対側に置く
     paired = {
         (e.index, side)
         for (key, side), groups in ports.items()
@@ -634,7 +634,7 @@ def compute(nodes, edges, lanes, layers, down, cap):
                 else:
                     near = max(near, width + 14)
                 continue
-            # 下向きの図は線が横に並ぶため、横幅が重なるラベルは段を分けて縦にずらす
+            # down ではラベルが横に並ぶため、重なるラベルは別の行に配置する
             port = (e.index, "in" if e.label_at == "target" else "out")
             left = label_left(
                 s["c2"] if e.label_at == "target" else s["c1"], width, port
@@ -766,7 +766,7 @@ def choose(nodes, edges, lanes, layers, direction, available):
         "down": [(True, c) for c in (240, 208, 176, 144)],
     }
     if direction in plans:
-        # 指定した向きで収まらないときは、横スクロールにする前にもう一方の向きを試す
+        # 指定された向きで幅に収まらない場合は、もう一方の向きを試す
         order = plans[direction] + plans["down" if direction == "right" else "right"]
     else:
         order = plans["right"] + plans["down"] + [(False, 120), (True, 120)]
@@ -852,7 +852,7 @@ def render_diagram(block, where, inline, warn, available):
     down, result, fits = choose(nodes, edges, lanes, layers, direction, available)
     if not fits:
         warn(
-            f"{where}: diagram が本文の幅に収まらず横スクロールになります。箱を減らすか、図を分けてください"
+            f"{where}: diagram が本文の幅に収まらず横スクロールになります。ノードを減らすか、図を分割してください"
         )
 
     shift = 1 - result["low"]
@@ -867,7 +867,7 @@ def render_diagram(block, where, inline, warn, available):
     parts = []
     for i, (lane, (start, end)) in enumerate(result["bands"].items()):
         x, y = xy(0, start)
-        # 隣のレーンと枠線を重ねるため、並ぶ方向だけ 1px 広げる
+        # 隣のレーンとボーダーを重ねるため 1px 広げる
         w, h = (
             (end - start + 1, result["main"])
             if down
@@ -881,7 +881,7 @@ def render_diagram(block, where, inline, warn, available):
     for e, points in result["paths"]:
         at_start, at_end = e.back or e.both, not e.back or e.both
         tips = [xy(*points[0]), xy(*points[-1])]
-        # 線の端が矢じりの先から出ないよう、矢じりの分だけ短くする
+        # 矢印の先端から線がはみ出さないよう、線を短くする
         trimmed = list(points)
         if at_start:
             trimmed[0] = (points[0][0] + 8, points[0][1])
@@ -911,7 +911,7 @@ def render_diagram(block, where, inline, warn, available):
             f'<span class="diagram__label" style="left:{x:.0f}px;top:{y:.0f}px;width:{w:.0f}px;height:{h:.0f}px;text-align:{align}">{inline(e.label)}</span>'
         )
 
-    # 線の図はスクリーンリーダーで読めないため、つながりを文章でも出す
+    # スクリーンリーダー用に、ノード間の関係をリストで出力する
     relations = []
     for e in edges:
         joint = "と" if e.both else "から"

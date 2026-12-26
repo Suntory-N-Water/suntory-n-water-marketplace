@@ -66,7 +66,7 @@ STEP_STATES = {
     "skipped": ("スキップ", ""),
 }
 
-# 「約39,710」「97.3%」「7,010件」のように、前後に概数の語や単位が付いた値も数値とみなす
+# 「約39,710」「97.3%」「7,010件」のように、「約」や単位が付いた値も数値として扱う
 NUMBER = re.compile(r"(?:約|およそ|[+\-±−~〜<>≤≥])?\s*[¥$]?\d[\d,.]*\s*(?:%|％|[A-Za-z]{1,3}|[^\W\d_a-zA-Z]{1,3})?")
 EMPTY_CELLS = {"", "-", "—", "–", "なし", "N/A"}
 
@@ -190,7 +190,7 @@ def render_table(b, where):
         nums = numeric_columns(rows, width)
     row_headers = b.get("row_headers", False)
     cap = f"<caption>{inline(b['caption'])}</caption>" if b.get("caption") else ""
-    # 行が多い表は、目で行を追いやすいよう 1 行おきに背景を付ける
+    # 8 行以上の表はストライプ表示にする
     stripe = " data-row-stripe" if len(rows) >= 8 else ""
     num_attr = ' class="num"'
     head = "".join(f'<th scope="col"{num_attr if i in nums else ""}>{inline(h)}</th>' for i, h in enumerate(headers))
@@ -317,7 +317,7 @@ def render_accordion(b, where, base, available):
         it = as_dict(raw, f"{where} accordion[{n}]")
         opened = " open" if it.get("open") else ""
         if it.get("blocks"):
-            # アコーディオンの本文は、開閉アイコンの幅と余白の分だけ狭い
+            # アコーディオンの左右の padding を引く
             inner = available - 68
             body = "".join(render_block(blk, f"{where} accordion[{n}] blocks[{m}]", base, inner) for m, blk in enumerate(as_list(it["blocks"]), 1))
         else:
@@ -383,7 +383,7 @@ def render_bars(b, where):
         values = [to_float(v, 0.0, w) for v in as_list(it.get("values"))] if "values" in it else [to_float(it.get("value", 0), 0.0, w)]
         parsed.append((it, values))
     largest = max([sum(values) for _, values in parsed] + [0.0])
-    # max がなければ最も長い棒を全幅にする。割合は 100% に対する長さで読むため、100 を全幅にする
+    # max を省略した場合はデータの最大値を使う。単位が % の場合は 100 にする
     is_percent = any("%" in str(it.get("display", "")) for it, _ in parsed) or "%" in unit
     default_max = max(100.0, largest) if is_percent else largest
     maximum = to_float(b["max"], default_max, where) if "max" in b else default_max
@@ -394,7 +394,7 @@ def render_bars(b, where):
         for i, value in enumerate(values):
             width = max(0.0, min(100.0, value / maximum * 100))
             if len(values) > 1:
-                # 幅の狭い区画に数値を入れるとはみ出すため、値は右端の合計と読み上げ用の文だけにする
+                # 幅が 7% 未満の場合は、はみ出すため数値を表示しない
                 text = number_text(value) if width >= 7 else ""
                 fills.append(f'<div class="bar-fill bar-fill--s{i % 4 + 1}" style="width:{width:.1f}%">{text}</div>')
             else:
@@ -419,7 +419,7 @@ def render_bars(b, where):
 
 
 def render_notice(b, where):
-    # 原本の注釈ブロック。読み飛ばされても本文が通じる補足に使い、必ず読んでほしい内容は banner にする
+    # DADS の注釈ブロック
     title = f'<p class="dads-notice-block__header">{inline(b["title"])}</p>' if b.get("title") else ""
     paragraphs = "".join(f"<p>{inline(p)}</p>" for p in as_list(get(b, "text", [], where)))
     return (
@@ -429,7 +429,7 @@ def render_notice(b, where):
 
 
 def render_code(b, where):
-    # items があれば横に並べ、修正前と修正後、リクエストとレスポンスなどを見比べられるようにする
+    # items がある場合は横に並べる
     panes = []
     raw_items = as_list(b["items"]) if "items" in b else [b]
     for n, raw in enumerate(raw_items, 1):

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""scripts/diagram.py の配置を、乱数で作った図で検査する。
+"""ランダムに生成した図で scripts/diagram.py のレイアウトをテストする。
 
 使い方: python3 evals/check_diagram_layout.py [件数]
 
-例外、箱どうしの重なり、線が無関係な箱を通る箇所、線どうしの重なり、ラベルの重なりを数える。
+例外、ノードやエッジやラベルの重なり、横スクロールの件数を集計する。
 """
 
 import random
@@ -56,7 +56,7 @@ def lines_overlap(paths):
     flat = [(e, a, b) for e, pts in paths for a, b in zip(pts, pts[1:])]
     for i, (e, a, b) in enumerate(flat):
         for f, c, g in flat[i + 1 :]:
-            # 同じ箱から出入りする矢印は、1 本にまとめて描くことがある
+            # 同じノードに接続するエッジは、ポートを共有して重なることがある
             shared = {e.source, e.target} & {f.source, f.target}
             if e is f or (shared and not (e.back or f.back or e.both or f.both)):
                 continue
@@ -105,11 +105,11 @@ def check(block, direction):
         for _, left, top, w, h, _ in result["boxes"]
     ]
     return {
-        "箱どうしの重なり": any(
+        "ノード同士の重なり": any(
             hit(a, b) for i, a in enumerate(values) for b in values[i + 1 :]
         ),
-        "線が無関係な箱を通る": pierced,
-        "線どうしの重なり": lines_overlap(result["paths"]),
+        "エッジとノードの重なり": pierced,
+        "エッジ同士の重なり": lines_overlap(result["paths"]),
         "ラベルの重なり": any(hit(a, b) for a in labels for b in values)
         or any(hit(a, b) for i, a in enumerate(labels) for b in labels[i + 1 :]),
         "横スクロール": not fits,

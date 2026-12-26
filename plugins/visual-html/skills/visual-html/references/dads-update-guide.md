@@ -1,81 +1,83 @@
-# デザインシステムの更新を取り込む手順
+# デザインシステムの更新手順
 
-デジタル庁デザインシステム(DADS)の更新をこのスキルに取り込むときの手順と、前回確認した範囲の記録。HTMLを作るだけのときは読まなくてよい。
+デジタル庁デザインシステム(DADS)の更新をvisual-htmlに反映する手順と、過去の対応記録。HTMLを作成するときは読まなくてよい。
 
-作業が終わったら、末尾の「確認の記録」を更新する。次回はその日付より後の変更だけを調べればよくなる。
+作業後は「対応記録」に追記する。次回は最新の記録より後の変更だけを確認する。
 
 ## 手順
 
-### 1. 更新履歴から差分を絞る
+### 1. 更新内容を確認する
 
-https://design.digital.go.jp/dads/updates-code-snippet/ を開き、「確認の記録」の日付より後の「HTML版」の項目だけを拾う。入力フォームやサイトのナビゲーションのように、`dads-design.md` の「使っていない原本のコンポーネント」に挙げたものは対象にしない。
+[コードスニペットの更新履歴](https://design.digital.go.jp/dads/updates-code-snippet/)を開き、最新の対応記録より後に更新された「HTML版」の項目を確認する。`dads-design.md` で実装対象外としたコンポーネントは確認しなくてよい。
 
 ```bash
 agent-browser skills get core
 agent-browser session id --scope worktree --prefix dads
-agent-browser --session <名前> read https://design.digital.go.jp/dads/updates-code-snippet/
+agent-browser --session <セッション名> read https://design.digital.go.jp/dads/updates-code-snippet/
 ```
 
-- `read` の出力には、毎回サイトのメニューが含まれる。必要な節の見出しが分かっているときは `--filter <語>` を付けると短くなる。
-- コンポーネントのページには「概要」「使い方」「アクセシビリティ」のタブがあり、使い方のURLは末尾に `usage/` を付ける。「概要」しかないコンポーネント(注釈ブロック、ステップ表示)では404になる。
+- `read` の出力にはサイトのメニューも含まれる。特定のセクションだけを読むときは `--filter <キーワード>` を付ける。
+- コンポーネントの「使い方」ページのURLは、末尾が `usage/` になる。「概要」ページしかないコンポーネントでは404になる(注釈ブロック、ステップ表示)。
 
-### 2. 原本のコードを取得する
+### 2. 公式のソースコードを取得する
 
 ```bash
-git clone --depth 1 https://github.com/digital-go-jp/design-system-example-components-html <作業用の空ディレクトリ>
-curl -sfL -o <作業用ディレクトリ>/tokens.css https://raw.githubusercontent.com/digital-go-jp/design-tokens/main/examples/tokens.css
+git clone --depth 1 https://github.com/digital-go-jp/design-system-example-components-html <作業ディレクトリ>/html-components
+curl -sfL -o <作業ディレクトリ>/tokens.css https://raw.githubusercontent.com/digital-go-jp/design-tokens/main/examples/tokens.css
 ```
 
-`src/components/<名前>/` に、CSS、HTMLの作例、仕様の `.md` がある。CSSだけを見ると、状態ごとのアイコンや読み上げ用の文字を見落とすため、作例のHTMLも読む。
+`src/components/<コンポーネント名>/` のCSS、HTML、Markdownを読む。状態別のアイコンやスクリーンリーダー用のテキストはHTMLにしか書かれていない。
 
-### 3. 過去の生成物で、何に困っているかを調べる
+### 3. 過去に生成したHTMLの問題点を調べる
 
-サイトにある部品を順に足すのではなく、実際の使われ方から優先順位を決める。`~/.cache/visual-html/*.json` を読み、次の点を確認する。
+`~/.cache/visual-html/*.json` と生成済みのHTMLから、次の点を確認し、対応の優先順位を決める。
 
-- どのブロックが何回使われているか
-- `figure` に手書きのSVGやHTMLが入っていないか。入っていれば、専用のブロックにする候補になる
-- 生成したHTMLの見た目に、語の途中の折り返し、文字の大きさの不揃い、記号がそのまま出ている箇所がないか
+- ブロックごとの使用回数
+- `figure` に書かれたSVGやHTMLの内容(同じ用途が多ければ、専用のブロックを追加する)
+- 表示崩れ(単語の途中での改行、文字サイズの不統一、Markdown記法の未変換など)
 
-### 4. 変更前のスキルを控える
+### 4. 変更前のスキルをコピーする
+
+手順6の比較で使う。
 
 ```bash
-cp -R <skill-dir> <作業用ディレクトリ>/skill-old
+cp -R <skill-dir> <作業ディレクトリ>/skill-old
 ```
 
 ### 5. 実装する
 
-| 変えるもの | ファイル |
+| 変更内容 | ファイル |
 | --- | --- |
-| 色、余白、コンポーネントの見た目 | `assets/dads.css` |
+| スタイル | `assets/dads.css` |
 | ブロックの追加、HTMLの出力 | `scripts/build_html.py` |
-| 構成図の配置 | `scripts/diagram.py` |
-| ブロックの一覧、書き方 | `SKILL.md` |
-| 色とコンポーネントの規則 | `references/dads-design.md` |
-| 内容の種類ごとの組み合わせ | `references/html-patterns.md` |
-| 書式の見本 | `assets/example-spec.json` |
-| 評価用の依頼文 | `evals/evals.json` |
+| `diagram` のレイアウト | `scripts/diagram.py` |
+| ブロックの一覧と書き方 | `SKILL.md` |
+| 色やコンポーネントのルール | `references/dads-design.md` |
+| 用途別の構成例 | `references/html-patterns.md` |
+| specのサンプル | `assets/example-spec.json` |
+| 評価用プロンプト | `evals/evals.json` |
 
-新しいブロックを足したら、`build_html.py` の `RENDERERS` か `render_block` に登録する。原文と照合しなくてよい設定値のキーを足したときは、`NON_TEXT_KEYS` にも加える。
+ブロックを追加したら、`build_html.py` の `RENDERERS` または `render_block` に登録する。`--source` のチェック対象から除外するキーは `NON_TEXT_KEYS` に追加する。
 
-### 6. 検査する
+### 6. テストする
 
 ```bash
 python3 <skill-dir>/evals/check_diagram_layout.py
-python3 <skill-dir>/evals/compare_past_specs.py <作業用ディレクトリ>/skill-old <作業用ディレクトリ>/out
+python3 <skill-dir>/evals/compare_past_specs.py <作業ディレクトリ>/skill-old <作業ディレクトリ>/out
 bun run check
 ```
 
-- `check_diagram_layout.py` は、`diagram.py` を変えたときに実行する。乱数で作った600件の図で、重なりや例外を数える。前回の結果は「確認の記録」にある。
-- `compare_past_specs.py` は、過去のspecを変更前と変更後で組み立て、本文と警告の違いを出す。違いが意図したものかを1件ずつ確かめる。
-- `bun run check` では、`.dads-u-visually-hidden` の `!important` に対する警告が7件出る。原本に合わせた指定なので直さない。
+- `check_diagram_layout.py`: ランダムに生成した600件の図で、ノードやラベルの重なり、例外の件数を集計する。`diagram.py` を変更したときに実行する。
+- `compare_past_specs.py`: 過去のspecから変更前後のHTMLを生成し、本文と警告の差分を表示する。意図しない差分がないかを確認する。
+- `bun run check`: `.dads-u-visually-hidden` の `!important` に対して警告が7件出るが、公式のCSSと同じ指定なので対応不要。
 
-ブラウザでは次の3つを確かめる。
+ブラウザでは次の点を確認する。
 
-- 幅1280pxで、文字のはみ出しや不自然な折り返しがないか
-- `~/.cache/visual-html/` に出力してサーバー経由で開き、コメント欄を開いて本文が狭くなった状態でも、図の端が切れないか
-- 図の中の文字にコメントを付けても、文字が消えないか
+- 幅1280pxで表示崩れがない
+- コメントパネルを開いても `diagram` が途中で切れない(`~/.cache/visual-html/` に出力し、ローカルサーバー経由で開く)
+- `diagram` 内のテキストにコメントを付けられる
 
-`agent-browser screenshot --full` は、縦に長いページで同じ内容が繰り返し写ることがある。そのときは `set viewport` で縦を長くし、スクロールしながら分けて撮る。
+縦に長いページでは、`agent-browser screenshot --full` の画像に同じ内容が繰り返し写ることがある。その場合は、スクロールしながら分割して撮影する。
 
 ### 7. バージョンを上げる
 
@@ -84,44 +86,51 @@ bun run vb visual-html minor
 bun run check
 ```
 
-`vb` は `.claude-plugin/marketplace.json` と、プラグインの2つの `plugin.json` を書き換える。JSONの配列が1要素ずつの行に展開されるため、続けて `bun run check` で整形する。
+`vb` を実行すると `plugin.json` のフォーマットが崩れるため、続けて `bun run check` を実行する。
 
-## 確認の記録
+## 対応記録
 
-### 2026-12-26(DADS v2.18.5)
+### 2026-12-26: v2.18.5
 
-原本のリポジトリは、2026年12月23日のコミット `afa2052` を確認した。
+確認したコミットは [`afa2052`](https://github.com/digital-go-jp/design-system-example-components-html/commit/afa20527ceb1f60ac40e5165c5acfe08f64a9729)(2026年12月23日)。
 
-原本のコードと照合したコンポーネントは次のとおり。
+#### 確認したソースコード
 
-| コンポーネント | 読んだファイル(`src/components/` 配下) | 結果 |
+| コンポーネント | ファイル(`src/components/` 以下) | 対応 |
 | --- | --- | --- |
-| ステップ表示 | `step-navigation/` の `step-navigation.css`、`step-navigation.md`、状態ごとの `step-*.html` | 改称、緑の `completed-1`、状態の文字16pxを反映した |
-| 注釈ブロック | `notice-block/` の `notice-block.css`、`notice-block.md`、`with-chip-label-in-title.html` | `notice` として追加した。11月18日にHTML版が公開された |
-| テーブル | `table/table.css` | 見出しの背景、黒い区切り線、太字の表題、縞、端の影を反映した |
-| チップラベル | `chip-label/chip-label.css` | 差がある(下の「反映していない差」) |
-| ノティフィケーションバナー | `notification-banner/notification-banner.css` | 差がある(下の「反映していない差」) |
-| ディスクロージャー | `disclosure/disclosure.css` | 差がある(下の「反映していない差」) |
+| ステップ表示 | `step-navigation/step-navigation.css`、`step-navigation.md`、`step-*.html` | 名称、完了状態の色、状態ラベルの文字サイズを変更 |
+| 注釈ブロック | `notice-block/notice-block.css`、`notice-block.md`、`with-chip-label-in-title.html` | `notice` ブロックを追加 |
+| テーブル | `table/table.css` | ヘッダーの配色、ストライプ表示、横スクロール時のシャドウを追加 |
+| チップラベル | `chip-label/chip-label.css` | 未対応 |
+| ノティフィケーションバナー | `notification-banner/notification-banner.css` | 未対応 |
+| ディスクロージャー | `disclosure/disclosure.css` | 未対応 |
 
-アコーディオン、箇条書きリスト、説明リスト、引用ブロック、ディバイダー、リソースリスト、目次、カードは、原本のコードと照合していない。
+アコーディオン、箇条書きリスト、説明リスト、引用ブロック、ディバイダー、リソースリスト、目次、カードのソースコードは確認していない。
 
-サイトでは次のページを読んだ。
+#### 確認したページ
 
 - トップ、コンポーネント一覧、基本デザイン一覧、ガイダンス一覧、リソース
 - お知らせ(コードスニペット)
-- 基本デザインの「レイアウト」。`columns` の列の間隔(本文の文字サイズの2倍)の根拠にした
-- テーブルの「概要」「使い方」
-- 注釈ブロックとノティフィケーションバナーの「概要」。`notice` と `banner` の使い分けの根拠にした
-- ステップ表示の「概要」
+- 基本デザイン: レイアウト
+- テーブル: 概要、使い方
+- 注釈ブロック、ノティフィケーションバナー、ステップ表示: 概要
 
-反映していない差は次のとおり。
+#### 公式との差分(未対応)
 
-- チップラベル: 原本は枠線があり、文字は16px、角丸は8px。スキルの `.tag` は枠線がなく、文字は13px、角丸は4px。
-- ノティフィケーションバナー: 原本は枠線が3px、角丸が12px、警告の色が黄色系。スキルの `.banner` は枠線が2px、角丸が8px、警告の色がオレンジ。
-- ディスクロージャー: 原本は丸い開閉アイコンを使う。スキルの `details` はブラウザ標準の三角形のまま。
+| コンポーネント | 公式 | visual-html |
+| --- | --- | --- |
+| チップラベル | 枠線あり、文字16px、角丸8px | 枠線なし、文字13px、角丸4px |
+| ノティフィケーションバナー | 枠線3px、角丸12px、警告は黄色 | 枠線2px、角丸8px、警告はオレンジ |
+| ディスクロージャー | 円形の開閉アイコン | ブラウザ標準の三角アイコン |
 
-サイトの全文は https://design.digital.go.jp/dads/dads-markdown-20261224.zip でも配布されている。前回は使っていない。ファイル名に日付が入るため、最新のURLは「リソース」のページで確認する。
+#### 追加したブロック
 
-過去のspecは14件を調べた。`figure` が24回使われ、箱と矢印の図、コードの左右比較、表の定義への書き込み、積み上げの棒が多かったため、`diagram`、`code`、`columns`、`bars` の `series` を追加した。
+過去のspec 14件で `figure` が24回使われていた。用途は構成図、コードの比較、ER図、積み上げ棒グラフなどだったため、`diagram`、`code`、`columns` と、`bars` の `series` を追加した。
 
-`check_diagram_layout.py` の結果は、600件のうち線どうしの重なりが3件、横スクロールが1件で、例外、箱どうしの重なり、線が無関係な箱を通る箇所、ラベルの重なりは0件だった。
+#### テスト結果
+
+`check_diagram_layout.py` では、600件のうちエッジ同士の重なりが3件、横スクロールが1件あった。例外と、ノードやラベルの重なりは0件。
+
+#### 参考
+
+ドキュメント全文のMarkdown版が[リソース](https://design.digital.go.jp/dads/resources/)ページで配布されている(今回は未使用)。

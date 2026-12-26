@@ -380,7 +380,7 @@ p {
   margin: 0;
 }
 
-/* 横スクロールできるときだけ端に影を出す。白い帯(local)が端まで来ると影(scroll)を覆って消える */
+/* 横スクロールできる場合だけ端にシャドウを表示する。端までスクロールすると、local の白いグラデーションがシャドウを隠す */
 .table-wrap,
 .diagram-wrap {
   overflow-x: auto;
@@ -391,7 +391,7 @@ p {
     linear-gradient(270deg, #0003, #0000) right / 12px 100% scroll;
   background-repeat: no-repeat;
 }
-/* 見出しの背景、黒い区切り線、太字の表題は原本 table.css に合わせてある */
+/* ヘッダーの配色とキャプションの太字は原本 table.css に合わせてある */
 table {
   width: 100%;
   min-width: 560px;
@@ -416,7 +416,7 @@ thead th {
   background: var(--color-neutral-solid-gray-100);
   border-bottom: 1px solid var(--color-neutral-black);
 }
-/* 行見出しの列が狭くなり、語の途中で折り返すのを防ぐ */
+/* 行見出しが単語の途中で改行されないよう、最小幅を指定する */
 tbody th {
   min-width: 9em;
 }
@@ -433,7 +433,7 @@ table[data-row-stripe] tbody tr:nth-child(even) code {
   background: var(--color-neutral-white);
 }
 
-/* ステップ表示(v2.18.5 でステップナビゲーションから改称。クラス名は原本も変わっていない)。原本 step-navigation.css(normal サイズ)に合わせ、リンクとボタンの指定を除いてある */
+/* ステップ表示(旧称: ステップナビゲーション)。原本 step-navigation.css(normal サイズ)に合わせ、リンクとボタンの指定を除いてある */
 .dads-step-navigation {
   --_number-size: 2.75rem;
   --_number-margin: 0.25rem;
@@ -915,7 +915,7 @@ table[data-row-stripe] tbody tr:nth-child(even) code {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-/* 積み上げ棒の区画。隣り合う区画を色の差だけで見分けさせないよう、白い境界線と区画内の数値を付ける */
+/* 積み上げ棒グラフの系列。色だけに頼らず区別できるよう、境界線と数値を表示する */
 .bar-fill--s1,
 .bar-fill--s2,
 .bar-fill--s3,
@@ -981,7 +981,7 @@ table[data-row-stripe] tbody tr:nth-child(even) code {
   background: var(--color-neutral-white);
 }
 
-/* 段組み。列の間隔は原本のレイアウトの指針(本文の文字サイズの 2 倍)に合わせてある */
+/* カラムレイアウト。ガターは DADS のガイドラインに従い、本文の文字サイズの 2 倍にする */
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1014,7 +1014,7 @@ table[data-row-stripe] tbody tr:nth-child(even) code {
   grid-template-columns: 7em 1fr minmax(3em, max-content);
 }
 
-/* コード。原本にはない */
+/* コードブロック。原本にはない */
 .code-pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
@@ -1056,11 +1056,11 @@ table[data-row-stripe] tbody tr:nth-child(even) code {
   overflow-wrap: normal;
 }
 
-/* diagram ブロック。座標と大きさは scripts/diagram.py が計算する。文字の大きさと余白を変えるときは、同スクリプトの定数も合わせる */
+/* diagram ブロック。文字サイズや余白を変更したら、scripts/diagram.py の定数も変更する */
 .diagram-wrap {
   container-type: inline-size;
 }
-/* コメント欄を開くと本文が狭くなるため、図を 8 割まで縮めて収める。それより狭い画面では横スクロールにする。tan(atan2()) は長さどうしの比を求める書き方 */
+/* コメントパネルを開いて本文の幅が狭くなった場合は、80% まで縮小する。tan(atan2(a, b)) で a / b の比率を計算している */
 .diagram {
   position: relative;
   margin: 0 auto;
@@ -1172,7 +1172,7 @@ figure .diagram__edges {
   font-size: 0.875rem;
   line-height: 1.4;
   color: var(--color-neutral-solid-gray-800);
-  /* 隣の線がラベルに重なっても読めるよう、文字の周りだけ背景色で縁取る */
+  /* エッジと重なっても読めるよう、背景色で縁取る */
   text-shadow:
     0 0 3px var(--_label-back, #fff),
     0 0 3px var(--_label-back, #fff),

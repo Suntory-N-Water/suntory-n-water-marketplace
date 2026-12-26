@@ -23,7 +23,7 @@ AIが毎回違う図解を書くと表示が崩れ、出力トークンも増え
 
 ### 3. 図解方針を決める
 
-カード、表、流れ、構成図、グラフのどれかで、最低1つは視覚化する。どれを使うかは下の「ブロックの選び方」で決める。複数の要素が互いにつながる内容(システム構成、データの流れ、状態遷移、テーブルの参照関係、担当者をまたぐ業務)は、文章や表より `diagram` のほうが早く伝わる。
+カード、表、流れ、構成図、グラフのどれかで、最低1つは視覚化する。どれを使うかは下の「ブロックの選び方」で決める。システム構成、データフロー、状態遷移、テーブルの参照関係、複数の担当者が関わる業務フローには `diagram` を使う。
 
 ### 4. specを書く
 
@@ -87,7 +87,7 @@ python3 <skill-dir>/scripts/resolve_comment.py <id> [<id> ...]
 
 ## 見た目の確認
 
-出力は機械的に生成されるので、確認は最小にする。`diagram` は、箱どうしや箱と線が重ならないようにスクリプトが配置するため、確認しなくてよい。次のどちらかに当てはまるときだけ、`agent-browser` で幅1280pxのスクリーンショットを1枚撮って見る。
+出力は機械的に生成されるので、確認は最小にする。`diagram` はスクリプトがノードの重なりを避けてレイアウトするため、確認しなくてよい。次のどちらかに当てはまるときだけ、`agent-browser` で幅1280pxのスクリーンショットを1枚撮って見る。
 
 - 手書きのSVGを使う `figure` ブロックを入れたとき
 - `warning:` を直した後に、見た目が変わったか不安なとき
@@ -127,14 +127,14 @@ agent-browser screenshot --full ~/.cache/visual-html/{slug}.png
 | 結論、重要な判断 | `summary`(`items` に文の配列) |
 | 結論、重要数値、選択肢、ステータス | `cards`(`label` `value` `unit` `tag` `note` `emphasis`) |
 | 比較、API、要件、データ項目 | `table`(`headers` `rows`、先頭列を見出しにするなら `row_headers: true`。数値だけの列は自動で右揃えになる) |
-| 構成図、データの流れ、分岐、状態遷移、テーブルの参照関係、担当者をまたぐ業務 | `diagram`(`nodes` `edges`。下の「diagram の書き方」) |
-| 一直線の手順、タイムライン、進捗 | `flow`(`items` に `label` `title` `text`。進捗は `state`、現在地は `current: true`、横並びは `orientation: "horizontal"`) |
-| 2〜3案を、図や箇条書きごと左右に並べる比較 | `columns`(`items` に `title` `tag` `blocks`) |
-| コード、リクエストとレスポンス、修正前と修正後 | `code`(`title` `tag` `text`。`items` に並べると左右に並ぶ) |
+| 構成図、データフロー、分岐のあるフロー、状態遷移、ER図、スイムレーン図 | `diagram`(`nodes` `edges`。下の「diagram の書き方」) |
+| 分岐のない手順、タイムライン、進捗 | `flow`(`items` に `label` `title` `text`。進捗は `state`、現在地は `current: true`、横並びは `orientation: "horizontal"`) |
+| 2〜3案の横並び比較(図や箇条書きを含められる) | `columns`(`items` に `title` `tag` `blocks`) |
+| コード、リクエストとレスポンス、修正前と修正後 | `code`(`title` `tag` `text`。横に並べるときは `items` に配列で書く) |
 | 数値の大小比較 | `bars`(`items` に `label` `value` `display`、基準を下回るものは `tone: "low"`) |
-| 内訳つきの数値比較 | `bars`(`series` に内訳の名前を4つまで、`items` に `label` `values`、単位は `unit`) |
-| 必ず読んでほしいリスク、未決事項、注意 | `banner`(`kind` は `success` `warning` `error` `info`) |
-| 読み飛ばしても本文が通じる補足、前提、例 | `notice`(`title` `text`) |
+| 内訳のある数値の比較(積み上げ棒グラフ) | `bars`(`series` に系列名を4つまで、`items` に `label` `values`、単位は `unit`) |
+| 重要なリスク、未決事項、注意 | `banner`(`kind` は `success` `warning` `error` `info`) |
+| 補足、前提、例 | `notice`(`title` `text`) |
 | 段落 | `text`(注記は `note: true`) |
 | 項目の列挙、手順の列挙 | `list`(`items` に文字列、または `text` と入れ子の `items`。番号付きは `ordered: true`) |
 | 用語と説明、項目名と値のペア | `description_list`(`items` に `term` と `text`) |
@@ -144,11 +144,11 @@ agent-browser screenshot --full ~/.cache/visual-html/{slug}.png
 | 補足の折りたたみ(1件) | `details` |
 | 同種の項目が並ぶ折りたたみ(FAQ、案ごとの詳細) | `accordion`(`items` に `title` と、`text` または `blocks`。最初から開くなら `open: true`) |
 | 入力Markdownの原文 | `raw_markdown`(`path`) |
-| 上のどれでも表せない図(間取り、座標が意味を持つ図など) | `figure`(`html` にinline SVG、`title` `caption`) |
+| 他のブロックで表現できない図(間取り図など) | `figure`(`html` にinline SVG、`title` `caption`) |
 
 ### diagram の書き方
 
-箱(`nodes`)と矢印(`edges`)だけを書く。座標、大きさ、折り返し、線の経路はスクリプトが計算する。
+ノード(`nodes`)とエッジ(`edges`)だけを書く。レイアウトはスクリプトが計算する。
 
 ```json
 {
@@ -166,13 +166,14 @@ agent-browser screenshot --full ~/.cache/visual-html/{slug}.png
 }
 ```
 
-- `edges` は `[始点, 終点, ラベル]`。箱は `title` で指す。`edges` にしか出てこない箱は自動で作られるので、`text` や `kind` を付ける箱だけを `nodes` に書く。題名が長い箱や同名の箱には `id` を付け、`id` で指す。
-- 破線や双方向は `{ "from": "A", "to": "B", "label": "…", "dashed": true, "both": true }` と書く。
-- `kind` は `gray`(既定) `info` `success` `warning` `error`。主役の箱だけ `info` にする。色の意味は `text` か `caption` にも書く。
-- 箱を担当者やシステムの境界で分けるときは、すべての箱に `lane` を書く(`"lane": "経理"`)。
-- テーブル定義は箱に `fields` を書く(`"fields": [["id", "integer", "PK"], ["user_id", "integer", "FK"]]`)。
-- 向きは幅に合わせて自動で決まる。指定するときだけ `direction` に `right` か `down` を書く。
-- 1つの図の箱は12個くらいまでにする。超えるときは全体の図と部分の図に分ける。
+- `edges` は `[始点, 終点, ラベル]` の配列で、ノードは `title` で指定する。`edges` にだけ書いたノードは自動で作成されるため、`nodes` には `text` や `kind` を設定するノードだけを書く。
+- `title` が長いノードや重複するノードには `id` を付け、`edges` では `id` を指定する。
+- 破線や双方向のエッジは `{ "from": "A", "to": "B", "label": "…", "dashed": true, "both": true }` と書く。
+- `kind` は `gray`(デフォルト)、`info`、`success`、`warning`、`error` のいずれか。`info` は図の中心になるノードだけに使う。色の意味は `text` か `caption` にも書く。
+- スイムレーン図にするときは、すべてのノードに `lane` を書く(`"lane": "経理"`)。
+- ER図にするときは、ノードに `fields` を書く(`"fields": [["id", "integer", "PK"], ["user_id", "integer", "FK"]]`)。
+- 図の向きは幅に応じて自動で決まる。固定するときは `direction` に `right` か `down` を指定する。
+- ノードは1つの図につき12個程度までにする。超える場合は、全体図と詳細図に分ける。
 
 ### 書き方の補足
 
@@ -184,9 +185,9 @@ agent-browser screenshot --full ~/.cache/visual-html/{slug}.png
 
 `resources` の `url` は `http(s)` かページ内リンクだけがリンクになる。それ以外はリンクにせず `warning:` を出す。
 
-`figure` の `html` には、AIが書いたSVGがそのまま入る。手書きのSVGは同じ内容の `diagram` より数倍長くなるうえ、図の文字にブラウザからコメントを付けると、その文字が表示されなくなる。箱と矢印の図は `diagram`、コードの比較は `code`、左右の比較は `columns` を使い、これらで表せない図だけ `figure` にする。`html` にはユーザーの入力文字列を入れない。色と文字の大きさは `references/dads-design.md` の「手書きSVG」に従い、`<title>` と `<desc>` を付ける。
+`figure` の `html` には、AIが書いたSVGがそのまま埋め込まれる。`figure` は、他のブロックで表現できない図にだけ使う。SVGは `diagram` の数倍のトークンを消費し、SVG内のテキストにコメントを付けるとそのテキストが表示されなくなるため。`html` にはユーザーの入力文字列を入れない。色と文字の大きさは `references/dads-design.md` の「手書きSVG」に従い、`<title>` と `<desc>` を付ける。
 
-内容の種類ごとの組み立て方(仕様書、比較、障害報告など)に迷ったら `references/html-patterns.md` を読む。
+仕様書、比較、障害報告などの構成例は `references/html-patterns.md` にある。
 
 ## 表現の方針
 

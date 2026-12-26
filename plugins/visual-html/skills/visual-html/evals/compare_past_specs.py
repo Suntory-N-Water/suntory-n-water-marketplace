@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""過去の spec を変更前と変更後のスクリプトで組み立て、終了コード、警告、本文の違いを出す。
+"""過去の spec から変更前後の HTML を生成し、終了コード、警告、本文の差分を表示する。
 
-使い方: python3 evals/compare_past_specs.py <変更前のスキルのディレクトリ> <出力先のディレクトリ>
+使い方: python3 evals/compare_past_specs.py <変更前のスキルのディレクトリ> <出力ディレクトリ>
 
-出力先には old-*.html と new-*.html が残るので、見た目もブラウザで見比べられる。
+生成した HTML は old-*.html と new-*.html として出力ディレクトリに保存する。
 """
 
 import difflib
@@ -38,8 +38,8 @@ def main():
         return 1
     old_skill, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     if out == SPEC_ROOT.resolve() or SPEC_ROOT.resolve() in out.parents:
-        # この配下に出力すると build_html.py がサーバーを起動し、過去の生成物と混ざる
-        print(f"出力先は {SPEC_ROOT} の外にしてください")
+        # SPEC_ROOT 以下に出力すると、build_html.py がローカルサーバーを起動する
+        print(f"出力ディレクトリには {SPEC_ROOT} 以外を指定してください")
         return 1
     out.mkdir(parents=True, exist_ok=True)
     for spec in sorted(SPEC_ROOT.glob("*.json")):
