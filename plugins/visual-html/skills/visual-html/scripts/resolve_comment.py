@@ -3,6 +3,7 @@
 
 使い方: python3 resolve_comment.py <id> [<id> ...]
 """
+
 import os
 import sys
 import urllib.parse

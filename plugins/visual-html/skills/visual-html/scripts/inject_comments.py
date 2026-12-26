@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """UserPromptSubmit フック: visual-html 上の未対応コメントを additionalContext に注入する。"""
+
 import json
 import os
 import sys
@@ -99,7 +100,9 @@ def main() -> int:
         cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
 
         injected = read_injected_ids(session_id, session_dir)
-        entries, out_of_scope_count, unreadable_paths = collect_unresolved(cwd, injected, root)
+        entries, out_of_scope_count, unreadable_paths = collect_unresolved(
+            cwd, injected, root
+        )
 
         if not entries and not unreadable_paths:
             return 0

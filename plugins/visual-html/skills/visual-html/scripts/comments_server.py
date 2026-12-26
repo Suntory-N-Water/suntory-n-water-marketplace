@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """visual-html の HTML 配信・コメント保存・自動リロード用ローカル HTTP サーバー。"""
+
 import datetime
 import json
 import mimetypes
@@ -101,18 +102,24 @@ class RequestHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path, query = self.parsed_query()
         if path == "/api/health":
-            self.send_json(HTTPStatus.OK, {"service": HEALTH_SERVICE_NAME, "pid": os.getpid()})
+            self.send_json(
+                HTTPStatus.OK, {"service": HEALTH_SERVICE_NAME, "pid": os.getpid()}
+            )
             return
 
         if path == "/api/version":
             html_path = self.doc_html_path(query)
             if html_path is None:
-                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"})
+                self.send_json(
+                    HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"}
+                )
                 return
             try:
                 st = html_path.stat()
             except OSError:
-                self.send_json(HTTPStatus.NOT_FOUND, {"error": "ファイルが見つかりません"})
+                self.send_json(
+                    HTTPStatus.NOT_FOUND, {"error": "ファイルが見つかりません"}
+                )
                 return
             cpath = comments_path_for_html(html_path)
             try:
@@ -121,25 +128,34 @@ class RequestHandler(BaseHTTPRequestHandler):
                 cmtime = ""
             self.send_json(
                 HTTPStatus.OK,
-                {"mtime": str(st.st_mtime_ns), "size": st.st_size, "commentsMtime": cmtime},
+                {
+                    "mtime": str(st.st_mtime_ns),
+                    "size": st.st_size,
+                    "commentsMtime": cmtime,
+                },
             )
             return
 
         if path == "/api/comments":
             html_path = self.doc_html_path(query)
             if html_path is None:
-                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"})
+                self.send_json(
+                    HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"}
+                )
                 return
             comments_path = comments_path_for_html(html_path)
             try:
                 data = read_comments_file(comments_path)
             except Exception:
-                self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "コメントの読み込みに失敗しました"})
+                self.send_json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"error": "コメントの読み込みに失敗しました"},
+                )
                 return
             self.send_json(HTTPStatus.OK, data)
             return
 
-        # 静的ファイル配信（ドット始まり・ディレクトリトラバーサルは拒否）
+        # 静的ファイル配信(ドット始まり・ディレクトリトラバーサルは拒否)
         rel = urllib.parse.unquote(path.lstrip("/"))
         html_path = resolve_doc_path(rel, self.server.output_root)
         if html_path is None or not html_path.is_file():
@@ -167,7 +183,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         html_path = self.doc_html_path(query)
         if html_path is None:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"})
+            self.send_json(
+                HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"}
+            )
             return
         body = self.read_json_body()
         if body is None:
@@ -192,7 +210,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             or not isinstance(section, str)
             or len(section) > 300
         ):
-            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "コメントの形式が不正です"})
+            self.send_json(
+                HTTPStatus.BAD_REQUEST, {"error": "コメントの形式が不正です"}
+            )
             return
 
         annotation = {
@@ -206,14 +226,18 @@ class RequestHandler(BaseHTTPRequestHandler):
             "resolved": False,
         }
         comments_path = comments_path_for_html(html_path)
-        update_comments_file(comments_path, lambda c: c["annotations"].append(annotation))
+        update_comments_file(
+            comments_path, lambda c: c["annotations"].append(annotation)
+        )
         self.send_json(HTTPStatus.CREATED, annotation)
 
     def do_PUT(self) -> None:
         path, query = self.parsed_query()
         html_path = self.doc_html_path(query)
         if html_path is None:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"})
+            self.send_json(
+                HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"}
+            )
             return
         body = self.read_json_body()
         if body is None:
@@ -222,6 +246,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         comments_path = comments_path_for_html(html_path)
 
         if path == "/api/meta":
+
             def apply_meta(c: dict[str, Any]) -> None:
                 for key in ("cwd", "specPath", "sourcePath", "title"):
                     val = body.get(key)
@@ -235,11 +260,17 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path == "/api/comments":
             cid = (query.get("id") or [""])[0]
             if not cid:
-                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "id パラメータがありません"})
+                self.send_json(
+                    HTTPStatus.BAD_REQUEST, {"error": "id パラメータがありません"}
+                )
                 return
             new_comment = body.get("comment")
-            if not isinstance(new_comment, str) or not (1 <= len(new_comment.strip()) <= MAX_TEXT_LEN):
-                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "コメントの形式が不正です"})
+            if not isinstance(new_comment, str) or not (
+                1 <= len(new_comment.strip()) <= MAX_TEXT_LEN
+            ):
+                self.send_json(
+                    HTTPStatus.BAD_REQUEST, {"error": "コメントの形式が不正です"}
+                )
                 return
 
             def edit_one(c: dict[str, Any]) -> dict[str, Any] | None:
@@ -251,7 +282,9 @@ class RequestHandler(BaseHTTPRequestHandler):
 
             updated = update_comments_file(comments_path, edit_one)
             if updated is None:
-                self.send_json(HTTPStatus.NOT_FOUND, {"error": "指定されたコメントが存在しません"})
+                self.send_json(
+                    HTTPStatus.NOT_FOUND, {"error": "指定されたコメントが存在しません"}
+                )
                 return
             self.send_json(HTTPStatus.OK, updated)
             return
@@ -265,11 +298,15 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         html_path = self.doc_html_path(query)
         if html_path is None:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"})
+            self.send_json(
+                HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"}
+            )
             return
         cid = (query.get("id") or [""])[0]
         if not cid:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "id パラメータがありません"})
+            self.send_json(
+                HTTPStatus.BAD_REQUEST, {"error": "id パラメータがありません"}
+            )
             return
         body = self.read_json_body() or {}
         resolved_flag = body.get("resolved", True)
@@ -287,9 +324,18 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         target = update_comments_file(comments_path, patch_one)
         if target is None:
-            self.send_json(HTTPStatus.NOT_FOUND, {"error": "指定されたコメントが存在しません"})
+            self.send_json(
+                HTTPStatus.NOT_FOUND, {"error": "指定されたコメントが存在しません"}
+            )
             return
-        self.send_json(HTTPStatus.OK, {"ok": True, "resolved": resolved_flag, "comment": target.get("comment", "")})
+        self.send_json(
+            HTTPStatus.OK,
+            {
+                "ok": True,
+                "resolved": resolved_flag,
+                "comment": target.get("comment", ""),
+            },
+        )
 
     def do_DELETE(self) -> None:
         path, query = self.parsed_query()
@@ -298,11 +344,15 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         html_path = self.doc_html_path(query)
         if html_path is None:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"})
+            self.send_json(
+                HTTPStatus.BAD_REQUEST, {"error": "doc パラメータが不正です"}
+            )
             return
         cid = (query.get("id") or [""])[0]
         if not cid:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "id パラメータがありません"})
+            self.send_json(
+                HTTPStatus.BAD_REQUEST, {"error": "id パラメータがありません"}
+            )
             return
         comments_path = comments_path_for_html(html_path)
 
@@ -313,13 +363,19 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         removed = update_comments_file(comments_path, delete_one)
         if not removed:
-            self.send_json(HTTPStatus.NOT_FOUND, {"error": "指定されたコメントが存在しません"})
+            self.send_json(
+                HTTPStatus.NOT_FOUND, {"error": "指定されたコメントが存在しません"}
+            )
             return
         self.send_json(HTTPStatus.OK, {"ok": True})
 
 
-def start_server(output_root: Path | None = None, preferred_port: int = PREFERRED_PORT) -> None:
-    root = (output_root or Path(os.environ.get("VISUAL_HTML_OUTPUT_ROOT", str(OUTPUT_ROOT)))).resolve()
+def start_server(
+    output_root: Path | None = None, preferred_port: int = PREFERRED_PORT
+) -> None:
+    root = (
+        output_root or Path(os.environ.get("VISUAL_HTML_OUTPUT_ROOT", str(OUTPUT_ROOT)))
+    ).resolve()
     root.mkdir(parents=True, exist_ok=True)
     state_path = root / ".server.json"
 

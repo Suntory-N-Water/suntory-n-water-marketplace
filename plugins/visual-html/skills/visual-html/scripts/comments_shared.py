@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """visual-html のコメント管理・ローカルサーバー連携で共有するユーティリティ。"""
+
 import json
 import os
 import re
@@ -133,7 +134,9 @@ def find_healthy_port(state_path: Path = SERVER_STATE_PATH) -> int | None:
     state = read_server_state(state_path)
     if state is not None and is_own_server(state["port"]):
         return state["port"]
-    if (state is None or state["port"] != PREFERRED_PORT) and is_own_server(PREFERRED_PORT):
+    if (state is None or state["port"] != PREFERRED_PORT) and is_own_server(
+        PREFERRED_PORT
+    ):
         return PREFERRED_PORT
     return None
 
@@ -249,7 +252,9 @@ def format_unresolved_comments(
     total = sum(len(e["annotations"]) for e in entries)
     lines: list[str] = []
     if total > 0:
-        lines.append(f"ユーザーが visual-html のブラウザ画面で書いた未対応コメントが {total} 件あります。")
+        lines.append(
+            f"ユーザーが visual-html のブラウザ画面で書いた未対応コメントが {total} 件あります。"
+        )
         for entry in entries:
             lines.append("")
             title = entry.get("title") or entry["htmlPath"].name
@@ -260,13 +265,15 @@ def format_unresolved_comments(
                 lines.append(f"原文ファイル: {entry['sourcePath']}")
             for idx, ann in enumerate(entry["annotations"], 1):
                 section = ann.get("section")
-                sec_part = f"（セクション: {section}）" if section else ""
-                lines.append(f"{idx}. 引用「{truncate(str(ann.get('exact', '')))}」{sec_part}")
+                sec_part = f"(セクション: {section})" if section else ""
+                lines.append(
+                    f"{idx}. 引用「{truncate(str(ann.get('exact', '')))}」{sec_part}"
+                )
                 lines.append(f"   コメント: {ann.get('comment', '')}")
                 lines.append(f"   id: {ann.get('id', '')}")
         lines.append("")
         lines.append(
-            "図解を更新する場合は spec JSON を編集して build_html.py を --open なしで再実行してください（開いているブラウザタブは自動で再読み込みされます）。"
+            "図解を更新する場合は spec JSON を編集して build_html.py を --open なしで再実行してください(開いているブラウザタブは自動で再読み込みされます)。"
         )
         lines.append(
             f"対応が完了したコメントは `python3 {resolve_script} <id> [<id> ...]` を実行して解決済みにしてください。コメントファイル(.comments.json)を直接編集しないでください。"
@@ -276,5 +283,7 @@ def format_unresolved_comments(
                 f"なお現在の作業ディレクトリ外にも未対応コメントが {out_of_scope_count} 件あります。"
             )
     for path in unreadable_paths:
-        lines.append(f"警告: {path} を読み込めませんでした。このファイルのコメントは提示されていません。")
+        lines.append(
+            f"警告: {path} を読み込めませんでした。このファイルのコメントは提示されていません。"
+        )
     return "\n".join(lines)
