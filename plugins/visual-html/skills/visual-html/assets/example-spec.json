@@ -61,6 +61,46 @@
       ]
     },
     {
+      "heading": "B案の構成",
+      "blocks": [
+        {
+          "type": "diagram",
+          "title": "リクエストの流れ",
+          "nodes": [
+            { "title": "API", "text": "認証と入力の検証", "kind": "info" },
+            { "title": "ワーカー", "text": "集計とメール送信" }
+          ],
+          "edges": [
+            ["ブラウザ", "API", "HTTPS"],
+            ["API", "DB"],
+            ["API", "キュー", "時間のかかる処理"],
+            ["キュー", "ワーカー"],
+            { "from": "ワーカー", "to": "DB", "dashed": true }
+          ],
+          "caption": "青い箱が、B案で新しく作る部分。"
+        },
+        {
+          "type": "code",
+          "items": [
+            {
+              "title": "A案の実行方法",
+              "text": "ssh batch-server\n./run.sh --date 2026-11-01"
+            },
+            {
+              "title": "B案の実行方法",
+              "tag": { "text": "推奨", "kind": "success" },
+              "text": "curl -X POST https://example.com/jobs"
+            }
+          ]
+        },
+        {
+          "type": "notice",
+          "title": "補足",
+          "text": "キューの保持期間は既定値のままとする。"
+        }
+      ]
+    },
+    {
       "heading": "移行の流れ",
       "blocks": [
         {

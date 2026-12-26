@@ -26,6 +26,7 @@ from comments_shared import (
     read_comments_file,
     write_comments_file,
 )
+from diagram import render_diagram
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 CSS_PATH = SKILL_DIR / "assets" / "dads.css"
@@ -41,11 +42,17 @@ ICONS = {
 }
 TAG_KINDS = {"success", "info", "warning", "error", "gray"}
 
-# ステップナビゲーションの状態。原本のアイコンに、色や形だけで伝えないための表示文字を添える
+# 本文の最大幅 1080px から左右の余白を引いた幅。diagram が収まるかの判定に使う
+CONTENT_WIDTH = 1032
+FIGURE_PADDING = 50
+COLUMN_GAP = 32
+
+# ステップ表示の状態。原本のアイコンに、色や形だけで伝えないための表示文字を添える
 STEP_STATES = {
     "completed": (
         "完了",
-        '<circle cx="12" cy="12" r="12" fill="#666"/><path d="M10 17.5 19.8 8l-1.5-1.5-8.1 8-4.1-4L4.5 12l5.6 5.5Z" fill="#fff"/>',
+        '<circle cx="12" cy="12" r="12" fill="#197a4b"/><circle cx="12" cy="12" r="10.25" fill="none" stroke="#fff" stroke-width="1.5"/>'
+        '<path d="M10 17.5 19.8 8l-1.5-1.5-8.1 8-4.1-4L4.5 12l5.6 5.5Z" fill="#fff" transform="translate(12 12) scale(.85) translate(-12 -12)"/>',
     ),
     "reached": ("到達済み", ""),
     "editing": (
@@ -58,6 +65,10 @@ STEP_STATES = {
     ),
     "skipped": ("スキップ", ""),
 }
+
+# 「約39,710」「97.3%」「7,010件」のように、前後に概数の語や単位が付いた値も数値とみなす
+NUMBER = re.compile(r"(?:約|およそ|[+\-±−~〜<>≤≥])?\s*[¥$]?\d[\d,.]*\s*(?:%|％|[A-Za-z]{1,3}|[^\W\d_a-zA-Z]{1,3})?")
+EMPTY_CELLS = {"", "-", "—", "–", "なし", "N/A"}
 
 warnings = []
 
@@ -146,13 +157,24 @@ def render_cards(b, where):
         value = str(c.get("value", ""))
         unit = f"<small>{esc(c['unit'])}</small>" if c.get("unit") else ""
         # 数値カードだけ大きな文字にし、文章の値(「B案を推奨」など)は折り返せる大きさにする
-        value_cls = "card__value card__value--number" if re.fullmatch(r"[\d,.\-+]+", value) else "card__value"
+        value_cls = "card__value card__value--number" if NUMBER.fullmatch(value) and len(value) <= 12 else "card__value"
         tag = f'{tag_html(c["tag"], f"{where} cards[{n}]")} ' if c.get("tag") else ""
         note = inline(c["note"]) if c.get("note") else ""
         sub = f'<p class="card__sub">{tag}{note}</p>' if (tag or note) else ""
         label = f'<p class="card__label">{inline(c["label"])}</p>' if c.get("label") else ""
-        cards.append(f'<li class="{cls}">{label}<p class="{value_cls}">{esc(value)}{unit}</p>{sub}</li>')
+        cards.append(f'<li class="{cls}">{label}<p class="{value_cls}">{inline(value)}{unit}</p>{sub}</li>')
     return f'<ul class="cards">{"".join(cards)}</ul>'
+
+
+def numeric_columns(rows, width):
+    # num_columns の指定がないとき、空欄以外がすべて数値の列を右揃えにする。先頭列は項目名や番号のことが多いため対象にしない
+    found = set()
+    for i in range(1, width):
+        cells = [str(r[i]).strip() for r in rows if i < len(r)]
+        values = [c for c in cells if c not in EMPTY_CELLS]
+        if values and all(NUMBER.fullmatch(v) for v in values):
+            found.add(i)
+    return found
 
 
 def render_table(b, where):
@@ -162,11 +184,16 @@ def render_table(b, where):
     if headers and len(headers) < width:
         warn(f"{where}: 見出しが {len(headers)} 列で、行の最大 {width} 列より少ないため、空の見出しで補います")
     headers = headers + [""] * (width - len(headers))
-    nums = {i for i in as_list(b.get("num_columns", [])) if isinstance(i, int)}
+    if "num_columns" in b:
+        nums = {i for i in as_list(b["num_columns"]) if isinstance(i, int)}
+    else:
+        nums = numeric_columns(rows, width)
     row_headers = b.get("row_headers", False)
-    cap = f"<caption>{esc(b['caption'])}</caption>" if b.get("caption") else ""
+    cap = f"<caption>{inline(b['caption'])}</caption>" if b.get("caption") else ""
+    # 行が多い表は、目で行を追いやすいよう 1 行おきに背景を付ける
+    stripe = " data-row-stripe" if len(rows) >= 8 else ""
     num_attr = ' class="num"'
-    head = "".join(f'<th scope="col"{num_attr if i in nums else ""}>{esc(h)}</th>' for i, h in enumerate(headers))
+    head = "".join(f'<th scope="col"{num_attr if i in nums else ""}>{inline(h)}</th>' for i, h in enumerate(headers))
     body = []
     for row in rows:
         if len(row) != width:
@@ -179,7 +206,7 @@ def render_table(b, where):
             else:
                 cells.append(f"<td{num_attr if i in nums else ''}>{inline(cell)}</td>")
         body.append(f'<tr>{"".join(cells)}</tr>')
-    return f'<div class="table-wrap"><table>{cap}<thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
+    return f'<div class="table-wrap"><table{stripe}>{cap}<thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
 
 
 def render_flow(b, where):
@@ -199,7 +226,8 @@ def render_flow(b, where):
             state = None
         if state in ("completed", "reached", "editing", "error"):
             reached = n
-        attrs = f' data-state="{state}"' if state else ""
+        # 原本 v2.18.5 で completed は、緑の completed-1 と灰色の completed-2 に分かれた
+        attrs = f' data-state="{"completed-1" if state == "completed" else state}"' if state else ""
         attrs += " data-first" if n == 1 else ""
         attrs += " data-last" if n == total else ""
         attrs += ' aria-current="true"' if it.get("current") else ""
@@ -282,14 +310,16 @@ def render_divider(b, where):
     return '<hr class="dads-divider">'
 
 
-def render_accordion(b, where, base):
+def render_accordion(b, where, base, available):
     chevron = '<path d="M3.3 7.3L12 16L20.7 7.3" fill="none" stroke="currentcolor" stroke-width="2"/>'
     items = []
     for n, raw in enumerate(as_list(get(b, "items", [], where)), 1):
         it = as_dict(raw, f"{where} accordion[{n}]")
         opened = " open" if it.get("open") else ""
         if it.get("blocks"):
-            body = "".join(render_block(blk, f"{where} accordion[{n}] blocks[{m}]", base) for m, blk in enumerate(as_list(it["blocks"]), 1))
+            # アコーディオンの本文は、開閉アイコンの幅と余白の分だけ狭い
+            inner = available - 68
+            body = "".join(render_block(blk, f"{where} accordion[{n}] blocks[{m}]", base, inner) for m, blk in enumerate(as_list(it["blocks"]), 1))
         else:
             body = f'<div class="block"><p>{inline(it.get("text", ""))}</p></div>'
         items.append(
@@ -337,21 +367,106 @@ def render_banner(b, where):
     )
 
 
+def number_text(value):
+    return f"{value:,.10g}"
+
+
 def render_bars(b, where):
-    maximum = to_float(b.get("max", 100), 100.0, where) or 100.0
+    raw_items = [as_dict(raw, f"{where} bars[{n}]") for n, raw in enumerate(as_list(get(b, "items", [], where)), 1)]
+    series = [str(s) for s in as_list(b.get("series"))]
+    if len(series) > 4:
+        warn(f"{where}: bars の series は 4 つまでです。5 つ目以降は色が重複します")
+    unit = esc(b.get("unit", ""))
+    parsed = []
+    for n, it in enumerate(raw_items, 1):
+        w = f"{where} bars[{n}]"
+        values = [to_float(v, 0.0, w) for v in as_list(it.get("values"))] if "values" in it else [to_float(it.get("value", 0), 0.0, w)]
+        parsed.append((it, values))
+    largest = max([sum(values) for _, values in parsed] + [0.0])
+    # max がなければ最も長い棒を全幅にする。割合は 100% に対する長さで読むため、100 を全幅にする
+    is_percent = any("%" in str(it.get("display", "")) for it, _ in parsed) or "%" in unit
+    default_max = max(100.0, largest) if is_percent else largest
+    maximum = to_float(b["max"], default_max, where) if "max" in b else default_max
+    maximum = maximum or 1.0
     items = []
-    for n, raw in enumerate(as_list(get(b, "items", [], where)), 1):
-        it = as_dict(raw, f"{where} bars[{n}]")
-        value = to_float(it.get("value", 0), 0.0, f"{where} bars[{n}]")
-        width = max(0.0, min(100.0, value / maximum * 100))
-        low = " bar-fill--low" if it.get("tone") == "low" else ""
-        display = esc(it.get("display", it.get("value", "")))
+    for it, values in parsed:
+        fills = []
+        for i, value in enumerate(values):
+            width = max(0.0, min(100.0, value / maximum * 100))
+            if len(values) > 1:
+                # 幅の狭い区画に数値を入れるとはみ出すため、値は右端の合計と読み上げ用の文だけにする
+                text = number_text(value) if width >= 7 else ""
+                fills.append(f'<div class="bar-fill bar-fill--s{i % 4 + 1}" style="width:{width:.1f}%">{text}</div>')
+            else:
+                low = " bar-fill--low" if it.get("tone") == "low" else ""
+                fills.append(f'<div class="bar-fill{low}" style="width:{width:.1f}%"></div>')
+        breakdown = ""
+        if len(values) > 1:
+            names = series + [f"区分{i + 1}" for i in range(len(series), len(values))]
+            spoken = "、".join(f"{esc(name)} {number_text(v)}{unit}" for name, v in zip(names, values))
+            breakdown = f'<span class="dads-u-visually-hidden">{spoken}</span>'
+        display = esc(it["display"]) if "display" in it else (number_text(sum(values)) if "values" in it else esc(it.get("value", ""))) + unit
         items.append(
-            f'<li><span>{esc(it.get("label", ""))}</span><div class="bar-track" aria-hidden="true">'
-            f'<div class="bar-fill{low}" style="width:{width:.1f}%"></div></div><span class="bar-value">{display}</span></li>'
+            f'<li><span class="bar-label">{inline(it.get("label", ""))}</span><div class="bar-track" aria-hidden="true">'
+            f'{"".join(fills)}</div><span class="bar-value">{breakdown}{display}</span></li>'
         )
-    title = f"<h3>{esc(b['title'])}</h3>" if b.get("title") else ""
-    return f'{title}<ul class="bar-list">{"".join(items)}</ul>'
+    title = f"<h3>{inline(b['title'])}</h3>" if b.get("title") else ""
+    legend = ""
+    if series:
+        keys = "".join(f'<li><span class="bar-key bar-fill--s{i % 4 + 1}" aria-hidden="true"></span>{inline(s)}</li>' for i, s in enumerate(series))
+        legend = f'<ul class="bar-legend">{keys}</ul>'
+    return f'{title}{legend}<ul class="bar-list">{"".join(items)}</ul>'
+
+
+def render_notice(b, where):
+    # 原本の注釈ブロック。読み飛ばされても本文が通じる補足に使い、必ず読んでほしい内容は banner にする
+    title = f'<p class="dads-notice-block__header">{inline(b["title"])}</p>' if b.get("title") else ""
+    paragraphs = "".join(f"<p>{inline(p)}</p>" for p in as_list(get(b, "text", [], where)))
+    return (
+        f'<div class="dads-notice-block" role="note" data-style="fill-rounded" data-color="gray">{title}'
+        f'<div class="dads-notice-block__body">{paragraphs}</div></div>'
+    )
+
+
+def render_code(b, where):
+    # items があれば横に並べ、修正前と修正後、リクエストとレスポンスなどを見比べられるようにする
+    panes = []
+    raw_items = as_list(b["items"]) if "items" in b else [b]
+    for n, raw in enumerate(raw_items, 1):
+        it = as_dict(raw, f"{where} code[{n}]")
+        text = "\n".join(str(line) for line in as_list(get(it, "text", "", f"{where} code[{n}]")))
+        tag = tag_html(it["tag"], f"{where} code[{n}]") if it.get("tag") else ""
+        title = f"<span>{inline(it['title'])}</span>" if it.get("title") else ""
+        head = f'<p class="code-block__title">{tag}{title}</p>' if (tag or title) else ""
+        panes.append(f'<div class="code-block">{head}<pre tabindex="0"><code>{esc(text)}</code></pre></div>')
+    return panes[0] if len(panes) == 1 else f'<div class="code-pair">{"".join(panes)}</div>'
+
+
+def figure_html(b, body):
+    title = f"<h3>{inline(b['title'])}</h3>" if b.get("title") else ""
+    caption = f"<figcaption>{inline(b['caption'])}</figcaption>" if b.get("caption") else ""
+    return f"<figure>{title}{body}{caption}</figure>"
+
+
+def render_diagram_block(b, where, available):
+    body = render_diagram(b, where, inline, warn, available - FIGURE_PADDING)
+    return figure_html(b, body) if body else ""
+
+
+def render_columns(b, where, base, available):
+    raw_items = as_list(get(b, "items", [], where))
+    count = max(1, min(len(raw_items), 3))
+    inner = (available - COLUMN_GAP * (count - 1)) / count
+    columns = []
+    for n, raw in enumerate(raw_items, 1):
+        w = f"{where} columns[{n}]"
+        it = as_dict(raw, w)
+        tag = tag_html(it["tag"], w) if it.get("tag") else ""
+        title = f'<h3 class="column__title">{inline(it["title"])}{tag}</h3>' if it.get("title") else ""
+        blocks = as_list(it.get("blocks")) or as_list(it.get("text"))
+        body = "".join(render_block(blk, f"{w} blocks[{m}]", base, inner) for m, blk in enumerate(blocks, 1))
+        columns.append(f'<div class="column">{title}{body}</div>')
+    return f'<div class="columns" data-columns="{count}">{"".join(columns)}</div>'
 
 
 def render_details(b, where):
@@ -362,7 +477,7 @@ FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n?", re.S)
 # SPEC のうち文字列として照合しないキー。識別子や設定値で、原文に書かれていなくてよい
 NON_TEXT_KEYS = {
     "type", "kind", "tone", "id", "lang", "path", "html", "source_url", "tag_kind",
-    "url", "state", "orientation", "style", "marker",
+    "url", "state", "orientation", "style", "marker", "direction",
 }
 
 
@@ -392,9 +507,7 @@ def render_raw_markdown(b, where, base):
 
 def render_figure(b, where):
     # html は SVG など作者が書いた断片をそのまま入れる口。ユーザー入力由来の文字列を入れない
-    title = f"<h3>{esc(b['title'])}</h3>" if b.get("title") else ""
-    caption = f"<figcaption>{inline(b['caption'])}</figcaption>" if b.get("caption") else ""
-    return f"<figure>{title}{get(b, 'html', where=where)}{caption}</figure>"
+    return figure_html(b, get(b, "html", where=where))
 
 
 RENDERERS = {
@@ -402,10 +515,11 @@ RENDERERS = {
     "flow": render_flow, "banner": render_banner, "bars": render_bars, "details": render_details,
     "figure": render_figure, "list": render_list, "description_list": render_description_list,
     "quote": render_quote, "divider": render_divider, "resources": render_resources,
+    "notice": render_notice, "code": render_code,
 }
 
 
-def render_block(raw, where, base):
+def render_block(raw, where, base, available=CONTENT_WIDTH):
     if isinstance(raw, str):
         raw = {"type": "text", "text": raw}
     b = as_dict(raw, where)
@@ -413,7 +527,11 @@ def render_block(raw, where, base):
     if t == "raw_markdown":
         inner = render_raw_markdown(b, where, base)
     elif t == "accordion":
-        inner = render_accordion(b, where, base)
+        inner = render_accordion(b, where, base, available)
+    elif t == "columns":
+        inner = render_columns(b, where, base, available)
+    elif t == "diagram":
+        inner = render_diagram_block(b, where, available)
     elif t in RENDERERS:
         inner = RENDERERS[t](b, where)
     elif b.get("text"):
@@ -622,7 +740,7 @@ def main(argv):
     parser.add_argument(
         "--open",
         action="store_true",
-        help="初回作成時のみ出力した HTML をブラウザで開く（既存ファイルの更新時は開かず、自動リロードに任せる）",
+        help="初回作成時のみ出力した HTML をブラウザで開く(既存ファイルの更新時は開かず、自動リロードに任せる)",
     )
     parser.add_argument(
         "--force-open",

@@ -1,76 +1,80 @@
-# HTML図解パターン
+# 内容の種類ごとの組み立て方
 
-HTMLを作る前に、内容を「読ませるもの」ではなく「見て理解できるもの」に分解する。
+内容を「読ませるもの」ではなく「見て理解できるもの」に分解するための、ブロックの組み合わせ例。HTMLタグは `scripts/build_html.py` が出力するため、ここでは spec のブロックだけを示す。
 
-## まず作るもの
+## 種類ごとの構成
 
-ほとんどの出力で、次の3つを入れると読みやすい。
+| 入力 | 冒頭 | 中盤 | 末尾 |
+| --- | --- | --- | --- |
+| 仕様書 | `summary` | `diagram`(構成)、`table`(要件、API)、`code`(リクエストとレスポンス) | `banner`(リスク、未決事項)、`raw_markdown` |
+| 選択肢の比較 | `summary` | `cards`(各案の要点、推奨だけ `emphasis`)、`table`(判断軸ごと) | `banner`(注意点) |
+| 仕組みが違う案の比較 | `summary` | `columns`(案ごとに `diagram` と `list`) | `table`(判断軸ごと) |
+| 調査メモ、記事 | `summary`、`cards`(主要な数値) | `bars`、`table`、`diagram` | `flow`(次のアクション)、`resources` |
+| 障害報告 | `summary`、`cards`(影響範囲) | `flow`(時系列)、`diagram`(原因の箇所を `error` にする) | `table`(再発防止策、担当、期限) |
+| 業務フロー | `summary` | `diagram`(`lane` で担当者を分ける) | `table`(手順ごとの入力と出力) |
+| テーブル設計 | `summary` | `diagram`(`fields` で列を書く) | `table`(変更点)、`code`(SQLの修正前と修正後) |
 
-1. 冒頭の結論
-2. 主要ポイントのカード
-3. 詳細を整理する表または図
+## `flow` と `diagram` の使い分け
 
-## カード
+- 一直線に進み、分岐や合流がないものは `flow`。番号と進捗を表示できる。
+- 分岐、合流、往復、並列があるもの、または要素どうしの関係を示すものは `diagram`。
 
-重要な判断、数値、状態を短く見せる。
+## `columns` で案を並べる
 
-```html
-<section class="cards" aria-label="主要ポイント">
-  <article class="card">
-    <div class="label">結論</div>
-    <strong>B案を推奨</strong>
-    <p>初期構築は重いが、長期運用の負荷が低い。</p>
-  </article>
-</section>
+文章では違いが伝わりにくい案を、同じ構成の図と箇条書きで左右に並べる。違う点だけが目に入るよう、左右でブロックの種類と順番を揃える。`diagram` の向きは図ごとに自動で決まるため、左右の図にはどちらも `"direction": "down"` を書いて揃える。
+
+```json
+{
+  "type": "columns",
+  "items": [
+    {
+      "title": "WebSocket",
+      "blocks": [
+        { "type": "diagram", "direction": "down", "edges": [["ブラウザA", "サーバー"], ["サーバー", "ブラウザB"]] },
+        { "type": "list", "items": ["すべてのデータがサーバーを通る"] }
+      ]
+    },
+    {
+      "title": "WebRTC",
+      "tag": { "text": "採用", "kind": "success" },
+      "blocks": [
+        { "type": "diagram", "direction": "down", "edges": [{ "from": "ブラウザA", "to": "ブラウザB", "label": "直接", "both": true }] },
+        { "type": "list", "items": ["接続後はサーバーを通らない"] }
+      ]
+    }
+  ]
+}
 ```
 
-## 比較表
+## `code` で修正前と修正後を並べる
 
-選択肢の違いを伝えるときに使う。長文を詰め込まず、判断軸を列にする。
-
-```html
-<table>
-  <thead>
-    <tr><th>観点</th><th>A案</th><th>B案</th></tr>
-  </thead>
-  <tbody>
-    <tr><th>初期構築</th><td>軽い</td><td>重い</td></tr>
-    <tr><th>運用</th><td>重い</td><td>軽い</td></tr>
-  </tbody>
-</table>
+```json
+{
+  "type": "code",
+  "items": [
+    { "title": "修正前", "tag": { "text": "Bad", "kind": "error" }, "text": "HTTP/1.1 200 OK\n\n{ \"success\": false }" },
+    { "title": "修正後", "tag": { "text": "Good", "kind": "success" }, "text": "HTTP/1.1 403 Forbidden\n\n{ \"status\": 403 }" }
+  ]
+}
 ```
 
-## フロー図
+## `bars` で内訳を見せる
 
-手順や状態遷移はinline SVGかHTML/CSSで表す。CDNは使わない。
-
-```html
-<figure>
-  <svg viewBox="0 0 640 120" role="img" aria-labelledby="flow-title">
-    <title id="flow-title">公開までの流れ</title>
-    <rect x="20" y="30" width="140" height="56" rx="8"></rect>
-    <text x="90" y="64" text-anchor="middle">HTML生成</text>
-    <path d="M170 58 H240" marker-end="url(#arrow)"></path>
-  </svg>
-  <figcaption>公開までの主要ステップ。</figcaption>
-</figure>
+```json
+{
+  "type": "bars",
+  "title": "応答時間の内訳",
+  "series": ["DB", "外部API", "描画"],
+  "unit": "ms",
+  "items": [
+    { "label": "改善前", "values": [420, 310, 90] },
+    { "label": "改善後", "values": [80, 310, 90] }
+  ]
+}
 ```
 
-## リスクカード
+`max` を省略すると、最も長い棒が全幅になる。`display` か `unit` に `%` があるときは100を全幅にする。
 
-注意点は本文の段落に埋めず、色付きのカードにする。
+## `banner` と `notice` の使い分け
 
-```html
-<aside class="risk">
-  <strong>未確認</strong>
-  <p>Accessの許可メールが意図したアカウントだけになっているか確認する。</p>
-</aside>
-```
-
-## CSSの基本
-
-- `max-width` を設定して読み幅を制限する。
-- `.cards` は `grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));` を使う。
-- 表は `overflow-x: auto` の親要素で包む。
-- 色は意味に使う。装飾だけの派手なグラデーションは避ける。
-
+`banner` は必ず読んでほしい内容だけに使う。1ページに何個も並ぶと、どれが重要か分からなくなる。読み飛ばしても本文が通じる補足、前提、例は `notice` にする。

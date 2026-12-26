@@ -2,6 +2,8 @@
   /* 変数名と値は @digital-go-jp/design-tokens の tokens.css に合わせてある */
   --color-primitive-blue-50: #e8f1fe;
   --color-primitive-blue-100: #d9e6ff;
+  --color-primitive-blue-200: #c5d7fb;
+  --color-primitive-blue-400: #7096f8;
   --color-primitive-blue-900: #0017c1;
   --color-primitive-blue-1000: #00118f;
   --color-primitive-blue-1200: #000060;
@@ -17,6 +19,7 @@
   --color-neutral-white: #ffffff;
   --color-neutral-black: #000000;
   --color-neutral-solid-gray-50: #f2f2f2;
+  --color-neutral-solid-gray-100: #e6e6e6;
   --color-neutral-solid-gray-200: #cccccc;
   --color-neutral-solid-gray-300: #b3b3b3;
   --color-neutral-solid-gray-420: #949494;
@@ -140,6 +143,10 @@ h2,
 h3,
 .card__value,
 .banner h3,
+th,
+.bar-label,
+.diagram__title,
+.diagram__text,
 .dads-step-navigation__title {
   word-break: auto-phrase;
   text-wrap: pretty;
@@ -373,39 +380,60 @@ p {
   margin: 0;
 }
 
-.table-wrap {
+/* 横スクロールできるときだけ端に影を出す。白い帯(local)が端まで来ると影(scroll)を覆って消える */
+.table-wrap,
+.diagram-wrap {
   overflow-x: auto;
+  background:
+    linear-gradient(90deg, #fff 30%, #fff0) left / 40px 100% local,
+    linear-gradient(270deg, #fff 30%, #fff0) right / 40px 100% local,
+    linear-gradient(90deg, #0003, #0000) left / 12px 100% scroll,
+    linear-gradient(270deg, #0003, #0000) right / 12px 100% scroll;
+  background-repeat: no-repeat;
 }
+/* 見出しの背景、黒い区切り線、太字の表題は原本 table.css に合わせてある */
 table {
   width: 100%;
   min-width: 560px;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 caption {
   padding-bottom: 8px;
   text-align: left;
-  font-size: 0.875rem;
-  color: var(--color-neutral-solid-gray-700);
+  font-weight: 700;
+  color: var(--color-neutral-solid-gray-800);
 }
 th,
 td {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-neutral-solid-gray-200);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-neutral-solid-gray-420);
   text-align: left;
   vertical-align: top;
+  line-height: 1.6;
 }
 thead th {
-  background: var(--color-neutral-solid-gray-50);
-  border-bottom: 2px solid var(--color-neutral-solid-gray-420);
+  background: var(--color-neutral-solid-gray-100);
+  border-bottom: 1px solid var(--color-neutral-black);
+}
+/* 行見出しの列が狭くなり、語の途中で折り返すのを防ぐ */
+tbody th {
+  min-width: 9em;
 }
 td.num,
 th.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+table[data-row-stripe] tbody tr:nth-child(even) {
+  background: var(--color-neutral-solid-gray-50);
+}
+table[data-row-stripe] tbody tr:nth-child(even) code {
+  background: var(--color-neutral-white);
 }
 
-/* ステップナビゲーション。原本 step-navigation.css(normal サイズ)に合わせ、リンクとボタンの指定を除いてある */
+/* ステップ表示(v2.18.5 でステップナビゲーションから改称。クラス名は原本も変わっていない)。原本 step-navigation.css(normal サイズ)に合わせ、リンクとボタンの指定を除いてある */
 .dads-step-navigation {
   --_number-size: 2.75rem;
   --_number-margin: 0.25rem;
@@ -461,9 +489,10 @@ th.num {
   color: var(--color-neutral-white);
   border-color: var(--color-neutral-solid-gray-800);
 }
-.dads-step-navigation__step[data-state="completed"]
+.dads-step-navigation__step[data-state="completed-1"]
   .dads-step-navigation__number {
-  background-color: var(--color-neutral-solid-gray-50);
+  background-color: var(--color-primitive-green-50);
+  color: var(--color-primitive-green-800);
 }
 .dads-step-navigation__step[data-state="error"] .dads-step-navigation__number {
   color: var(--color-semantic-error-1);
@@ -506,7 +535,7 @@ th.num {
   background-color: var(--color-neutral-white);
   color: var(--color-neutral-solid-gray-800);
   font-weight: 400;
-  font-size: 0.875rem;
+  font-size: 1rem;
   line-height: 1.2;
   letter-spacing: 0;
   text-align: center;
@@ -859,16 +888,17 @@ th.num {
 }
 .bar-list li {
   display: grid;
-  grid-template-columns: 9em 1fr 4em;
+  grid-template-columns: 11em 1fr minmax(4em, max-content);
   align-items: center;
   gap: 12px;
-  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 .bar-list li + li {
   margin-top: 12px;
 }
 .bar-track {
-  height: 20px;
+  display: flex;
+  height: 24px;
   border-radius: var(--border-radius-4);
   background: var(--color-neutral-solid-gray-50);
   overflow: hidden;
@@ -884,6 +914,284 @@ th.num {
   text-align: right;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+/* 積み上げ棒の区画。隣り合う区画を色の差だけで見分けさせないよう、白い境界線と区画内の数値を付ける */
+.bar-fill--s1,
+.bar-fill--s2,
+.bar-fill--s3,
+.bar-fill--s4 {
+  color: var(--color-neutral-solid-gray-900);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+}
+.bar-fill--s1 {
+  background: var(--color-primitive-blue-900);
+  color: var(--color-neutral-white);
+}
+.bar-fill--s2 {
+  background: var(--color-primitive-blue-400);
+}
+.bar-fill--s3 {
+  background: var(--color-primitive-blue-200);
+}
+.bar-fill--s4 {
+  background: var(--color-neutral-solid-gray-420);
+}
+.bar-fill + .bar-fill {
+  box-shadow: inset 2px 0 0 var(--color-neutral-white);
+}
+.bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.bar-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bar-key {
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+}
+
+/* 注釈ブロック。原本 notice-block.css の fill-rounded / gray に合わせてある */
+.dads-notice-block {
+  border: 1px solid var(--color-neutral-solid-gray-420);
+  border-radius: var(--border-radius-12);
+  padding: 12px 16px;
+  background: var(--color-neutral-solid-gray-50);
+  color: var(--color-neutral-solid-gray-800);
+  overflow-wrap: anywhere;
+}
+.dads-notice-block__header {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.dads-notice-block__body > :last-child {
+  margin-bottom: 0;
+}
+.dads-notice-block code {
+  background: var(--color-neutral-white);
+}
+
+/* 段組み。列の間隔は原本のレイアウトの指針(本文の文字サイズの 2 倍)に合わせてある */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+@media (min-width: 769px) {
+  .columns[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .columns[data-columns="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.column__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  padding-top: 12px;
+  border-top: 4px solid var(--color-neutral-solid-gray-420);
+}
+.column .block + .block {
+  margin-top: 16px;
+}
+.column table {
+  min-width: 0;
+}
+.column .bar-list li {
+  grid-template-columns: 7em 1fr minmax(3em, max-content);
+}
+
+/* コード。原本にはない */
+.code-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 16px;
+}
+.code-block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-neutral-solid-gray-420);
+  border-radius: var(--border-radius-8);
+  overflow: hidden;
+}
+.code-block__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-neutral-solid-gray-420);
+  font-weight: 700;
+}
+.code-block pre {
+  flex: 1;
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  background: var(--color-neutral-solid-gray-50);
+  line-height: 1.6;
+}
+.code-block pre:focus-visible {
+  outline-offset: -4px;
+}
+.code-block pre code {
+  padding: 0;
+  background: none;
+  font-size: 0.875rem;
+  overflow-wrap: normal;
+}
+
+/* diagram ブロック。座標と大きさは scripts/diagram.py が計算する。文字の大きさと余白を変えるときは、同スクリプトの定数も合わせる */
+.diagram-wrap {
+  container-type: inline-size;
+}
+/* コメント欄を開くと本文が狭くなるため、図を 8 割まで縮めて収める。それより狭い画面では横スクロールにする。tan(atan2()) は長さどうしの比を求める書き方 */
+.diagram {
+  position: relative;
+  margin: 0 auto;
+  zoom: clamp(0.8, tan(atan2(100cqi, var(--_width))), 1);
+}
+.diagram__edges {
+  position: absolute;
+  inset: 0;
+}
+figure .diagram__edges {
+  width: 100%;
+  height: 100%;
+}
+.diagram__line {
+  fill: none;
+  stroke: var(--_edge, var(--color-neutral-solid-gray-700));
+  stroke-width: 2;
+}
+.diagram__head {
+  fill: var(--_edge, var(--color-neutral-solid-gray-700));
+}
+.diagram__edge--info {
+  --_edge: var(--color-primitive-blue-900);
+}
+.diagram__edge--success {
+  --_edge: var(--color-primitive-green-800);
+}
+.diagram__edge--warning {
+  --_edge: var(--color-primitive-orange-800);
+}
+.diagram__edge--error {
+  --_edge: var(--color-primitive-red-900);
+}
+.diagram__node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 10px 12px;
+  border: 2px solid var(--_line);
+  border-radius: var(--border-radius-8);
+  background: var(--_fill);
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.diagram__node--gray {
+  --_line: var(--color-neutral-solid-gray-420);
+  --_fill: var(--color-neutral-white);
+}
+.diagram__node--info {
+  --_line: var(--color-primitive-blue-900);
+  --_fill: var(--color-primitive-blue-50);
+}
+.diagram__node--success {
+  --_line: var(--color-primitive-green-800);
+  --_fill: var(--color-primitive-green-50);
+}
+.diagram__node--warning {
+  --_line: var(--color-primitive-orange-800);
+  --_fill: var(--color-primitive-orange-50);
+}
+.diagram__node--error {
+  --_line: var(--color-primitive-red-900);
+  --_fill: var(--color-primitive-red-50);
+}
+.diagram__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.diagram__text {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.diagram__node--fields {
+  justify-content: flex-start;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+}
+.diagram__node--fields .diagram__title {
+  height: 36px;
+  padding: 0 12px;
+  line-height: 35px;
+}
+.diagram__node--fields table {
+  min-width: 0;
+  background: var(--color-neutral-white);
+  font-size: 0.875rem;
+}
+.diagram__node--fields td {
+  height: 28px;
+  padding: 0 4px;
+  border-top: 1px solid var(--color-neutral-solid-gray-200);
+  border-bottom: 0;
+  line-height: 1;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.diagram__node--fields td:first-child {
+  padding-left: 12px;
+}
+.diagram__node--fields td:last-child {
+  padding-right: 12px;
+}
+.diagram__label {
+  position: absolute;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--color-neutral-solid-gray-800);
+  /* 隣の線がラベルに重なっても読めるよう、文字の周りだけ背景色で縁取る */
+  text-shadow:
+    0 0 3px var(--_label-back, #fff),
+    0 0 3px var(--_label-back, #fff),
+    0 0 3px var(--_label-back, #fff);
+}
+.diagram:has(.diagram__lane) {
+  --_label-back: var(--color-neutral-solid-gray-50);
+}
+.diagram__lane {
+  position: absolute;
+  border: 1px solid var(--color-neutral-solid-gray-420);
+  background: var(--color-neutral-solid-gray-50);
+}
+.diagram__lane-title {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 figure {
@@ -953,7 +1261,7 @@ summary {
     padding: 20px;
   }
   .bar-list li {
-    grid-template-columns: 7em 1fr 3.5em;
+    grid-template-columns: 7em 1fr minmax(3.5em, max-content);
   }
 }
 @media print {
