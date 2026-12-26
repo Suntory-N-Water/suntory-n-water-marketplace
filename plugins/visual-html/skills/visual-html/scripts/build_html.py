@@ -3,8 +3,8 @@
 
 使い方: python3 build_html.py SPEC.json OUTPUT.html [--source 原文.md] [--open] [--force-open]
 
-入力の形式が多少ずれていても止めない。補正した内容は標準エラー出力に警告として出し、HTML は必ず出力する。
-止まるのは JSON として読めない場合と、ファイルが読み書きできない場合だけ。
+入力の形式が多少ずれていても、補正して HTML を出力する。補正した内容は標準エラー出力に警告として出す。
+エラー終了するのは、JSON として読めない場合と、ファイルを読み書きできない場合だけ。
 """
 import argparse
 import html
@@ -474,7 +474,7 @@ def render_details(b, where):
 
 
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n?", re.S)
-# SPEC のうち文字列として照合しないキー。識別子や設定値で、原文に書かれていなくてよい
+# --source のチェック対象から除外するキー。識別子や設定値なので、原文に書かれていなくてよい
 NON_TEXT_KEYS = {
     "type", "kind", "tone", "id", "lang", "path", "html", "source_url", "tag_kind",
     "url", "state", "orientation", "style", "marker", "direction",
@@ -506,7 +506,7 @@ def render_raw_markdown(b, where, base):
 
 
 def render_figure(b, where):
-    # html は SVG など作者が書いた断片をそのまま入れる口。ユーザー入力由来の文字列を入れない
+    # html はエスケープせずに埋め込むため、ユーザー入力由来の文字列を入れない
     return figure_html(b, get(b, "html", where=where))
 
 
@@ -736,7 +736,7 @@ def main(argv):
     parser = argparse.ArgumentParser(description="内容の JSON からデジタル庁デザインシステムの HTML を組み立てる")
     parser.add_argument("spec")
     parser.add_argument("output")
-    parser.add_argument("--source", help="原文の Markdown。数値と識別子を照合し、title と出典 URL を frontmatter から補う")
+    parser.add_argument("--source", help="原文の Markdown。原文にない数値と識別子を警告し、title と出典 URL を frontmatter から補う")
     parser.add_argument(
         "--open",
         action="store_true",
